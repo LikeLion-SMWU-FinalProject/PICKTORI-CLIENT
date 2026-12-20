@@ -5,6 +5,10 @@
   --container-app: 480px;
 }
 
+@theme inline {
+  --font-sans: var(--font-pretendard), 'Noto Sans KR', system-ui, sans-serif;
+}
+
 @layer base {
   html {
     background-color: var(--color-background);
