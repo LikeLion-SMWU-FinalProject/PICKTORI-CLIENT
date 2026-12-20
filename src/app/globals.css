@@ -1,0 +1,17 @@
+@import 'tailwindcss';
+@import '../styles/colors.css';
+
+@theme {
+  --container-app: 480px;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-background);
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--color-background);
+  }
+}
