@@ -1,1 +1,1 @@
-picktori-client
+pickttory-client
