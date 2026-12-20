@@ -1,0 +1,23 @@
+@import 'tailwindcss';
+@import '../styles/colors.css';
+@import '../styles/typography.css';
+@import '../styles/tokens.css';
+
+@theme {
+  --container-app: 480px;
+}
+
+@theme inline {
+  --font-sans: var(--font-pretendard), 'Noto Sans KR', system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-background);
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--color-background);
+  }
+}
