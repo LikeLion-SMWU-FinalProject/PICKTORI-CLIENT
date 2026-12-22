@@ -1,0 +1,199 @@
+'use client';
+
+import Image from 'next/image';
+import { useState } from 'react';
+import type { Id, Member } from '@/types/room';
+import type { SharedResult, ShareMessage } from '@/types/results';
+import { categories, CategoryIcon, ResultLogo } from './ResultIcons';
+import { resultDate, shareMessage } from './ShareCard';
+import { project } from '@/components/course/geo';
+import back from '@/assets/icons/prev.svg';
+import trophy from '@/assets/results/trophy.png';
+import dateIcon from '@/assets/results/date.svg';
+import location from '@/assets/results/location.svg';
+import map from '@/assets/course/map.svg';
+import external from '@/assets/course/open.svg';
+
+type Participant = {
+  audience: 'participant';
+  roomId: Id;
+  members: Pick<Member, 'id' | 'name'>[];
+  onBack: () => void;
+  onPicking: () => void;
+  createShareLink: (roomId: Id) => Promise<string>;
+  sendMessage: (message: ShareMessage) => Promise<void>;
+};
+type Props = { result: SharedResult } & (Participant | { audience: 'guest'; onCreate: () => void });
+
+const colors = ['bg-primary', 'bg-sky', 'bg-accent-soft', 'bg-disabled'];
+const button =
+  'h-14 w-full rounded-button bg-primary text-body-strong active:bg-primary-pressed disabled:bg-disabled';
+
+export default function RoomResult(props: Props) {
+  const { result } = props;
+  const participant = props.audience === 'participant';
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  async function share() {
+    if (!participant || busy) return;
+    setBusy(true);
+    setError(false);
+    try {
+      const url = await props.createShareLink(props.roomId);
+      if (!/^https?:\/\//i.test(url)) throw new Error('Invalid share URL');
+      await props.sendMessage(shareMessage(result, url));
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="bg-background text-text flex min-h-dvh flex-col tracking-[-0.01em]">
+      <header className="bg-primary-soft pt-[var(--result-top,env(safe-area-inset-top))]">
+        <div className="relative grid h-[50px] place-items-center">
+          {participant && (
+            <button
+              aria-label="뒤로 가기"
+              onClick={props.onBack}
+              className="absolute left-3 flex size-11 items-center"
+            >
+              <Image src={back} alt="" />
+            </button>
+          )}
+          <ResultLogo />
+        </div>
+        <div className="relative min-h-40 px-5 pt-5 pb-5">
+          <Image
+            src={trophy}
+            alt=""
+            width={132}
+            height={132}
+            className="absolute top-3.5 right-2.5 w-[min(33%,132px)] object-contain"
+          />
+          <div className="relative w-[64%]">
+            <h1 className="text-[32px] leading-10 font-extrabold break-all">{result.name}</h1>
+            <div className="text-small text-text-muted mt-2 flex flex-wrap gap-x-5 gap-y-1">
+              {result.date && (
+                <span className="flex items-center gap-1.5">
+                  <Image src={dateIcon} alt="날짜" />
+                  {resultDate(result.date)}
+                </span>
+              )}
+              {result.region && (
+                <span className="flex items-center gap-1.5 break-all">
+                  <Image src={location} alt="지역" />
+                  {result.region}
+                </span>
+              )}
+            </div>
+            {participant && (
+              <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <div className="flex -space-x-2">
+                  {props.members.slice(0, 4).map((member, i) => (
+                    <span
+                      key={member.id}
+                      className={
+                        'border-background text-small-strong grid size-9 place-items-center rounded-full border-2 ' +
+                        colors[i]
+                      }
+                    >
+                      {member.name[0]}
+                    </span>
+                  ))}
+                </div>
+                <span className="text-small text-text-muted">
+                  {props.members.length}명이 함께했어요
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+      <CourseSummary courses={result.courses} />
+      <footer className="mt-auto px-5 pt-5 pb-[max(34px,env(safe-area-inset-bottom))] text-center">
+        {participant ? (
+          <>
+            {error && (
+              <p role="alert" className="text-small text-error mb-2">
+                공유하지 못했어요. 다시 시도해 주세요.
+              </p>
+            )}
+            <button className={button} disabled={busy} onClick={share}>
+              {busy ? '공유 준비 중…' : '약속 공유하기'}
+            </button>
+            <button
+              onClick={props.onPicking}
+              className="text-small text-text-muted mt-2.5 underline underline-offset-2"
+            >
+              고르기 결과 보기
+            </button>
+          </>
+        ) : (
+          <button onClick={props.onCreate} className={button}>
+            픽또리로 약속 만들기
+          </button>
+        )}
+      </footer>
+    </main>
+  );
+}
+
+function CourseSummary({ courses }: { courses: SharedResult['courses'] }) {
+  const points = project(courses.map((c) => c.place));
+  return (
+    <section className="px-5 pt-[18px]">
+      <div className="rounded-card border-border bg-sky relative h-[178px] overflow-hidden border">
+        <Image
+          src={map}
+          alt=""
+          className="absolute -inset-px h-[180px] w-[calc(100%+2px)] max-w-none"
+        />
+        {courses.map(({ courseId, place, category }, i) => {
+          const { x, y } = points[i];
+          return (
+            <span
+              key={courseId}
+              title={place.name}
+              className="absolute h-10 w-8 -translate-x-1/2 -translate-y-full"
+              style={{ left: x / 3.6 + '%', top: y / 1.76 + '%' }}
+            >
+              <Image src={categories[category].pin} alt="" />
+              <span className="text-caption-strong absolute inset-x-0 top-2 text-center">
+                {place.name[0]}
+              </span>
+            </span>
+          );
+        })}
+      </div>
+      <div className="mt-4 flex items-center justify-between">
+        <h2 className="text-h2 tracking-[-0.02em]">우리의 코스</h2>
+        <span className="text-small text-text-muted">{courses.length}곳</span>
+      </div>
+      <ol className="divide-border mt-1 divide-y">
+        {courses.map((c) => {
+          const url = /^https?:\/\//i.test(c.place.mapUrl) ? c.place.mapUrl : undefined;
+          return (
+            <li key={c.courseId}>
+              <a
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex min-h-[68px] items-center gap-3 py-3"
+              >
+                <CategoryIcon category={c.category} />
+                <div className="min-w-0 flex-1 break-all">
+                  <h3 className="text-body-strong">{c.place.name}</h3>
+                  <p className="text-caption text-text-muted mt-0.5">
+                    {c.name} · {c.place.address}
+                  </p>
+                </div>
+                {url && <Image src={external} alt="지도앱으로 보기" className="mr-0.5" />}
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
