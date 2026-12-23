@@ -1,7 +1,13 @@
 import type { NextConfig } from 'next';
+import { networkInterfaces } from 'node:os';
+
+const lanAddresses = Object.values(networkInterfaces())
+  .flatMap((list) => list ?? [])
+  .filter((net) => net.family === 'IPv4' && !net.internal)
+  .map((net) => net.address);
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  allowedDevOrigins: lanAddresses,
   turbopack: {
     rules: {
       '*.css': {
