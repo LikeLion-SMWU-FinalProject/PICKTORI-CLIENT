@@ -5,6 +5,33 @@
 
 @theme {
   --container-app: 480px;
+
+  /* 좌우 슬라이드 전환 */
+  --animate-in-right: in-right 0.7s ease-in-out both;
+  --animate-in-left: in-left 0.7s ease-in-out both;
+  --animate-out-left: out-left 0.7s ease-in-out both;
+  --animate-out-right: out-right 0.7s ease-in-out both;
+
+  @keyframes in-right {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes in-left {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes out-left {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes out-right {
+    to {
+      transform: translateX(100%);
+    }
+  }
 }
 
 @theme inline {
