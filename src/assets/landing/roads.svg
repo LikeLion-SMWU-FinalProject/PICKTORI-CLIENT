@@ -1,0 +1,14 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="330" height="190" viewBox="0 0 330 190" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="roads" clip-path="url(#clip0_0_39)">
+<path id="Vector" d="M-10 140L340 60" stroke-width="14" stroke="white"/>
+<path id="Vector_2" d="M120 -10L170 200" stroke-width="10" stroke="white"/>
+<path id="Vector_3" d="M-10 40C80 70 200 20 340 150" stroke-width="6" stroke="white"/>
+<path id="Vector_4" d="M292 130H238C233.582 130 230 133.582 230 138V162C230 166.418 233.582 170 238 170H292C296.418 170 300 166.418 300 162V138C300 133.582 296.418 130 292 130Z" fill="#CFE8C9"/>
+<path id="Vector_5" d="M72 70H28C23.5817 70 20 73.5817 20 78V96C20 100.418 23.5817 104 28 104H72C76.4183 104 80 100.418 80 96V78C80 73.5817 76.4183 70 72 70Z" fill="#CFE8C9"/>
+</g>
+<defs>
+<clipPath id="clip0_0_39">
+<rect width="330" height="190" fill="white"/>
+</clipPath>
+</defs>
+</svg>
