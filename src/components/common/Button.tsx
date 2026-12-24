@@ -4,6 +4,7 @@ const variants = {
   primary: 'bg-primary active:bg-primary-pressed',
   dark: 'bg-text text-surface',
   outline: 'bg-surface border border-control-border',
+  ghost: 'text-text-disabled',
 };
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof variants };

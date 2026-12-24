@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import AppHeader from '@/components/common/AppHeader';
 import BottomCTA from '@/components/common/BottomCTA';
@@ -20,6 +21,7 @@ const DELAY = 1200;
 const LAST_DELAY = 3000;
 
 export default function Landing() {
+  const router = useRouter();
   const startX = useRef<number | null>(null);
   // prev: 나가는 중인 화면, step: 넘어가는 방향(1 다음, -1 이전)
   const [{ index, prev, step }, setPage] = useState({ index: 0, prev: -1, step: 1 });
@@ -90,8 +92,7 @@ export default function Landing() {
       </div>
       <PageDots count={slides.length} index={index} onSelect={select} />
       <BottomCTA caption="가입 없이 바로 시작해요">
-        {/* TODO: 약속방 만들기 페이지 연결 */}
-        <Button>약속방 만들기</Button>
+        <Button onClick={() => router.push('/rooms/new')}>약속방 만들기</Button>
       </BottomCTA>
     </main>
   );
