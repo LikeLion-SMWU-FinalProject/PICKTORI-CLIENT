@@ -11,12 +11,13 @@ import RouletteSequence from '@/components/picking/RouletteSequence';
 import PickingResults from '@/components/results/PickingResults';
 import RoomResult from '@/components/results/RoomResult';
 import RoomSheet from '@/components/room/RoomSheet';
-import type { Id, RoomSheetTarget } from '@/types/room';
+import type { RoomSheetTarget } from '@/types/room';
 import type { Method, RoomMainActions, RoomState } from '@/types/roomMain';
 import AddCourse from './AddCourse';
 import CloseDialog from './CloseDialog';
 import MethodSelect from './MethodSelect';
 import RoomHome from './RoomHome';
+import { useRoomView } from '@/hooks/useRoomView';
 
 type Props = {
   roomId: string;
@@ -26,8 +27,6 @@ type Props = {
   onCreatedClose: () => void;
   onCreateRoom: () => void;
 };
-type View =
-  { kind: 'home' | 'add' | 'method' | 'vote' | 'result' | 'ballots' } | { kind: 'course'; id: Id };
 type Load = 'loading' | 'missing' | 'offline' | RoomState;
 
 const POLL_MS = 5000;
@@ -36,7 +35,7 @@ const REVEAL_MS = 2500;
 export default function RoomMain(props: Props) {
   const { roomId, actions, created, onCreatedClose, onCreateRoom } = props;
   const [load, setLoad] = useState<Load>('loading');
-  const [view, setView] = useState<View>({ kind: 'home' });
+  const { view: requested, open, swap, back, home, hold } = useRoomView();
   const [sheet, setSheet] = useState<RoomSheetTarget | null>(
     created ? { kind: 'invite', created: true } : null,
   );
@@ -51,18 +50,19 @@ export default function RoomMain(props: Props) {
     const next = await actions.getRoom(roomId);
     if (!next) return setLoad('missing');
     const finished = next.phase === 'completed' && phase.current && phase.current !== 'completed';
+    phase.current = next.phase;
+
+    if (finished) await home();
     if (finished && next.results.some((r) => r.draw)) {
       const voted = next.results.some((r) => r.method === 'vote');
       setReveal(voted ? 'partial' : 'roulette');
     }
     if (finished) {
-      setView({ kind: 'home' });
       setSheet(null);
       setClosing(false);
     }
-    phase.current = next.phase;
     setLoad(next);
-  }, [actions, roomId]);
+  }, [actions, roomId, home]);
 
   const retry = useCallback(() => {
     refresh().catch(() => setLoad('offline'));
@@ -86,6 +86,10 @@ export default function RoomMain(props: Props) {
     const timer = window.setTimeout(() => setReveal('roulette'), REVEAL_MS);
     return () => window.clearTimeout(timer);
   }, [reveal]);
+
+  useEffect(() => {
+    if (reveal === 'roulette') hold();
+  }, [reveal, hold]);
 
   if (load === 'loading') {
     return (
@@ -114,7 +118,17 @@ export default function RoomMain(props: Props) {
 
   const state = load;
   const { room, courses } = state;
-  const home = () => setView({ kind: 'home' });
+  // 방 상태가 바뀌어 더는 볼 수 없는 화면의 주소는 방 홈으로 보여준다.
+  const allowed = {
+    home: true,
+    course: true,
+    add: state.phase === 'collecting',
+    method: state.phase === 'collecting',
+    vote: state.phase === 'picking' && state.canPick,
+    result: state.phase === 'completed',
+    ballots: state.phase === 'completed',
+  }[requested.kind];
+  const view = allowed ? requested : ({ kind: 'home' } as const);
 
   async function run(task: () => Promise<void>) {
     if (busy) return false;
@@ -135,7 +149,10 @@ export default function RoomMain(props: Props) {
   async function start(methods: Record<string, Method>) {
     const ok = await run(() => actions.start(room.id, methods));
     // 방장도 투표할 코스가 있으면 바로 고르기 화면으로 이동한다.
-    if (ok) setView({ kind: Object.values(methods).includes('vote') ? 'vote' : 'home' });
+    if (!ok) return;
+    if (!Object.values(methods).includes('vote')) return void home();
+    if (view.kind === 'method') swap({ kind: 'vote' });
+    else open({ kind: 'vote' });
   }
 
   async function request() {
@@ -159,7 +176,10 @@ export default function RoomMain(props: Props) {
       <RouletteSequence
         courses={pickingCourses}
         results={state.results}
-        onResult={() => setReveal(null)}
+        onResult={() => {
+          setReveal(null);
+          back();
+        }}
       />
     );
   }
@@ -169,10 +189,10 @@ export default function RoomMain(props: Props) {
       <AddCourse
         busy={busy}
         error={error}
-        onBack={home}
+        onBack={back}
         onSubmit={(course) =>
           void run(() => actions.addCourse(room.id, course)).then((ok) => {
-            if (ok) home();
+            if (ok) back();
           })
         }
       />
@@ -181,7 +201,7 @@ export default function RoomMain(props: Props) {
 
   if (view.kind === 'method') {
     return (
-      <MethodSelect courses={courses} busy={busy} error={error} onBack={home} onStart={start} />
+      <MethodSelect courses={courses} busy={busy} error={error} onBack={back} onStart={start} />
     );
   }
 
@@ -191,8 +211,8 @@ export default function RoomMain(props: Props) {
         roomId={room.id}
         courses={pickingCourses}
         initialVotes={state.myVotes}
-        onBack={home}
-        onProgress={home}
+        onBack={back}
+        onProgress={() => void home()}
         onSubmit={async (id, votes) => {
           await actions.vote(id, votes);
           await refresh();
@@ -202,7 +222,7 @@ export default function RoomMain(props: Props) {
   }
 
   if (view.kind === 'course') {
-    const course = courses.find((c) => c.id === view.id);
+    const course = courses.find((c) => String(c.id) === view.id);
     if (course) {
       return (
         <CourseDetail
@@ -233,20 +253,14 @@ export default function RoomMain(props: Props) {
               await refresh();
             },
           }}
-          onBack={home}
+          onBack={back}
         />
       );
     }
   }
 
   if (view.kind === 'ballots') {
-    return (
-      <PickingResults
-        name={room.name}
-        courses={state.results}
-        onBack={() => setView({ kind: 'result' })}
-      />
-    );
+    return <PickingResults name={room.name} courses={state.results} onBack={back} />;
   }
 
   if (view.kind === 'result') {
@@ -266,8 +280,8 @@ export default function RoomMain(props: Props) {
             return place ? [{ courseId, name, category, place }] : [];
           }),
         }}
-        onBack={home}
-        onPicking={() => setView({ kind: 'ballots' })}
+        onBack={back}
+        onPicking={() => open({ kind: 'ballots' })}
         createShareLink={actions.createShareLink}
         sendMessage={actions.sendMessage}
       />
@@ -284,15 +298,15 @@ export default function RoomMain(props: Props) {
         onSheet={setSheet}
         onAddCourse={() => {
           setError('');
-          setView({ kind: 'add' });
+          open({ kind: 'add' });
         }}
-        onCourse={(id) => setView({ kind: 'course', id })}
+        onCourse={(id) => open({ kind: 'course', id: String(id) })}
         onStart={() =>
-          startMode(courses) === 'confirm' ? void start({}) : setView({ kind: 'method' })
+          startMode(courses) === 'confirm' ? void start({}) : open({ kind: 'method' })
         }
-        onVote={() => setView({ kind: 'vote' })}
+        onVote={() => open({ kind: 'vote' })}
         onClose={() => setClosing(true)}
-        onResult={() => setView({ kind: 'result' })}
+        onResult={() => open({ kind: 'result' })}
         onRequest={request}
       />
       {sheet && (
