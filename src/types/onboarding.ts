@@ -10,23 +10,20 @@ export type CreatedRoom = { id: string };
 
 export type InvitePreview = {
   name: string;
-  hostName: string;
   date: string | null; // YYYY-MM-DD
   region: string | null;
-  memberNames: string[];
+  memberCount: number;
   capacity: number;
-  completed: boolean;
-  returning: boolean;
+  restriction: 'full' | 'completed' | 'picking' | null;
 };
 
 export type EnterRequest = { mode: 'join' | 'rejoin'; nickname: string; pin: string };
 
 export type EnterResult =
-  | { type: 'entered' }
-  | { type: 'mismatch'; failCount: number }
+  | { type: 'entered'; roomId: string }
+  | { type: 'mismatch' }
   | { type: 'locked'; until: number }
-  | { type: 'full' }
-  | { type: 'completed' };
+  | { type: 'missing' };
 
 export type InviteActions = {
   /** 없는 링크면 null, 네트워크 오류면 reject */

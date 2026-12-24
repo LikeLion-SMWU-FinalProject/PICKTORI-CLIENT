@@ -12,7 +12,7 @@ import EnterForm from './EnterForm';
 type Props = {
   code: string;
   actions: InviteActions;
-  onEntered: () => void;
+  onEntered: (roomId: string) => void;
   onCreateRoom: () => void;
 };
 
@@ -26,14 +26,12 @@ type Load =
 export default function JoinRoom({ code, actions, onEntered, onCreateRoom }: Props) {
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [mode, setMode] = useState<EnterRequest['mode']>('join');
-  const [blocked, setBlocked] = useState<'full' | 'completed' | null>(null);
 
   const fetchInvite = useCallback(
     (isStale: () => boolean = () => false) =>
       actions.getInvite(code).then(
         (invite) => {
           if (isStale()) return;
-          if (invite?.returning) setMode('rejoin');
           setLoad(invite ? { status: 'ready', invite } : { status: 'missing' });
         },
         () => {
@@ -96,23 +94,28 @@ export default function JoinRoom({ code, actions, onEntered, onCreateRoom }: Pro
   const joining = mode === 'join';
 
   // 완성 후 신규 입장 제한
-  if (joining && (invite.completed || blocked === 'completed')) {
+  if (joining && (invite.restriction === 'completed' || invite.restriction === 'picking')) {
     return (
       <StateScreen
         image={pick}
-        title="이미 완성된 약속이에요"
-        description="결정이 끝난 약속방에는 새로 들어갈 수 없어요"
+        title={
+          invite.restriction === 'completed' ? '이미 완성된 약속이에요' : '이미 고르기가 시작됐어요'
+        }
+        description="기존 참여자만 다시 들어갈 수 있어요"
         action={
-          <Button variant="outline" onClick={onCreateRoom}>
-            새 약속 만들기
-          </Button>
+          <>
+            <Button onClick={() => setMode('rejoin')}>기존 참여자로 입장</Button>
+            <Button variant="outline" onClick={onCreateRoom}>
+              새 약속 만들기
+            </Button>
+          </>
         }
       />
     );
   }
 
   // 인원 초과
-  if (joining && (invite.memberNames.length >= invite.capacity || blocked === 'full')) {
+  if (joining && invite.restriction === 'full') {
     return (
       <StateScreen
         image={surprised}
@@ -129,7 +132,8 @@ export default function JoinRoom({ code, actions, onEntered, onCreateRoom }: Pro
       mode={mode}
       onModeChange={setMode}
       enter={(request) => actions.enterRoom(code, request)}
-      onResult={(result) => (result === 'entered' ? onEntered() : setBlocked(result))}
+      onEntered={onEntered}
+      onMissing={() => setLoad({ status: 'missing' })}
     />
   );
 }

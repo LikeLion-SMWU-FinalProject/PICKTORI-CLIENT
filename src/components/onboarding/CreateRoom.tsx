@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import calendar from '@/assets/icons/onboarding/calendar.svg';
 import pinIcon from '@/assets/icons/onboarding/pin.svg';
 import type { CreatedRoom, NewRoom } from '@/types/onboarding';
+import { ApiError } from '@/api/client';
 import BottomSheet from '../BottomSheet';
 import AppHeader from '../common/AppHeader';
 import BottomCTA from '../common/BottomCTA';
@@ -47,8 +48,12 @@ export default function CreateRoom({ createRoom, onBack, onCreated }: Props) {
         pin,
       });
       onCreated(room);
-    } catch {
-      setError('약속방을 만들지 못했어요. 다시 시도해 주세요.');
+    } catch (error) {
+      setError(
+        error instanceof ApiError
+          ? (error.errors[0]?.message ?? error.message)
+          : '약속방을 만들지 못했어요. 다시 시도해 주세요.',
+      );
       setBusy(false);
     }
   }
