@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { ApiError } from '@/api/client';
-import { fetchRoom, managementActions, type LiveRoomData } from '@/api/roomMain';
+import { addCourse, roomActions } from '@/api/course';
+import LiveCourse from '@/components/course/LiveCourse';
+import AddCourse from './AddCourse';
+import { fetchRoom, type LiveRoomData } from '@/api/roomMain';
 import type { RoomSheetTarget } from '@/types/room';
 import Button from '@/components/common/Button';
 import RoomSheet from '../RoomSheet';
@@ -11,7 +14,7 @@ import RoomSummary from './RoomSummary';
 import CourseRow from './CourseRow';
 
 type Props = { id: string; created: boolean; onClose: () => void; onHome: () => void };
-type Sheet = Exclude<RoomSheetTarget, { kind: 'course' }>;
+
 const labels = {
   COLLECTING: '장소를 모으고 있어요',
   PICKING: '함께 고르는 중이에요',
@@ -23,7 +26,11 @@ export default function LiveRoom({ id, created, onClose, onHome }: Props) {
   const [data, setData] = useState<LiveRoomData>();
   const [error, setError] = useState('');
   const [attempt, retry] = useState(0);
-  const [sheet, setSheet] = useState<Sheet | null>(
+  const [courseId, selectCourse] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [addError, setAddError] = useState('');
+  const [sheet, setSheet] = useState<RoomSheetTarget | null>(
     created ? { kind: 'invite', created: true } : null,
   );
   function refresh() {
@@ -45,9 +52,13 @@ export default function LiveRoom({ id, created, onClose, onHome }: Props) {
             ? next.room.inviteUrl
               ? current
               : null
-            : next.isHost
-              ? current
-              : null,
+            : current?.kind === 'course'
+              ? next.canManageCourses && next.courses.some((c) => c.id === current.course.id)
+                ? current
+                : null
+              : next.isHost
+                ? current
+                : null,
         );
       } catch (err) {
         if (signal.aborted) return;
@@ -86,6 +97,37 @@ export default function LiveRoom({ id, created, onClose, onHome }: Props) {
     );
 
   const { room, initials, memberCount, isHost, status, courses } = data;
+  function back() {
+    selectCourse(null);
+    setAdding(false);
+    setAddError('');
+    refresh();
+  }
+  if (courseId !== null) return <LiveCourse roomId={id} courseId={courseId} onBack={back} />;
+  if (adding)
+    return (
+      <AddCourse
+        busy={busy}
+        error={data.canAddCourse ? addError : '현재 코스를 추가할 수 없어요.'}
+        onBack={() => {
+          if (!busy) back();
+        }}
+        onSubmit={async (input) => {
+          if (!data.canAddCourse || busy) return;
+          setBusy(true);
+          setAddError('');
+          try {
+            await addCourse(id, input);
+            back();
+          } catch (err) {
+            setAddError(err instanceof ApiError ? err.message : '코스를 추가하지 못했어요.');
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+    );
+  const onAdd = data.canAddCourse ? () => setAdding(true) : undefined;
   function closeSheet() {
     if (sheet?.kind === 'invite' && sheet.created) onClose();
     setSheet(null);
@@ -113,7 +155,7 @@ export default function LiveRoom({ id, created, onClose, onHome }: Props) {
           </p>
         )}
         {!courses.length && status === 'COLLECTING' ? (
-          <EmptyRoom />
+          <EmptyRoom onAdd={onAdd} />
         ) : (
           <section className="grid gap-3">
             <h2 aria-live="polite" className="text-body-strong">
@@ -123,6 +165,12 @@ export default function LiveRoom({ id, created, onClose, onHome }: Props) {
               {courses.map((c) => (
                 <CourseRow
                   key={c.id}
+                  onOpen={() => selectCourse(c.id)}
+                  onMenu={
+                    data.canManageCourses
+                      ? () => setSheet({ kind: 'course', course: c })
+                      : undefined
+                  }
                   category={c.category}
                   title={c.name}
                   caption={'장소 ' + c.placeCount + '곳'}
@@ -130,12 +178,18 @@ export default function LiveRoom({ id, created, onClose, onHome }: Props) {
                 />
               ))}
             </ul>
+            {onAdd && (
+              <button
+                onClick={onAdd}
+                className="rounded-card border-control-border text-body-strong text-text-muted h-[58px] border border-dashed"
+              >
+                + 코스 추가
+              </button>
+            )}
           </section>
         )}
       </RoomHomeLayout>
-      {sheet && (
-        <RoomSheet target={sheet} room={room} actions={managementActions} onClose={closeSheet} />
-      )}
+      {sheet && <RoomSheet target={sheet} room={room} actions={roomActions} onClose={closeSheet} />}
     </>
   );
 }
