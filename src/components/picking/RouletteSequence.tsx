@@ -4,20 +4,30 @@ import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import type { PickingCourse, PickingResult } from '@/types/picking';
 import { drawQueue } from './flow';
+import { withDirectionParticle, withTopicParticle } from '@/utils/korean';
 import { PickingLayout } from './PickingLayout';
 import left from '@/assets/picking/half-left.svg';
 import right from '@/assets/picking/half-right.svg';
 import hub from '@/assets/picking/hub.svg';
 import pointer from '@/assets/picking/pointer.svg';
 import ttory from '@/assets/picking/ttory.png';
+import happy from '@/assets/images/ttory/ttory_yay1-1.png';
 import back from '@/assets/picking/back.svg';
 
 type Props = { courses: PickingCourse[]; results: PickingResult[]; onResult: () => void };
 type Round = ReturnType<typeof drawQueue>[number];
 
+// 판이 멈추는 시점(SPIN_DELAY + SPIN_MS)에 당첨 결과로 바꾸고 RESULT_MS 동안 보여준다.
+const SPIN_DELAY = 350;
+const SPIN_MS = 2900;
+const RESULT_MS = 2000;
+const labels = { food: '식당', cafe: '카페', play: '놀거리', drink: '술집', etc: null };
+
 export default function RouletteSequence({ courses, results, onResult }: Props) {
   const [index, setIndex] = useState(0);
-  const round = drawQueue(courses, results)[index];
+  const queue = drawQueue(courses, results);
+  const round = queue[index];
+  const [landedIndex, setLandedIndex] = useState(-1);
   const finished = useRef(false);
   const callback = useRef(onResult);
   useEffect(() => {
@@ -36,18 +46,33 @@ export default function RouletteSequence({ courses, results, onResult }: Props) 
     }
     const skip = () => finish();
     window.addEventListener('popstate', skip);
-    const timer = window.setTimeout(
-      () => setIndex((i) => i + 1),
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1000 : 4200,
-    );
+    const spin = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 0
+      : SPIN_DELAY + SPIN_MS;
+    const land = window.setTimeout(() => setLandedIndex(index), spin);
+    const next = window.setTimeout(() => setIndex((i) => i + 1), spin + RESULT_MS);
     return () => {
       window.removeEventListener('popstate', skip);
-      window.clearTimeout(timer);
+      window.clearTimeout(land);
+      window.clearTimeout(next);
     };
-  }, [id]);
+  }, [id, index]);
   if (!round) return null;
   const n = round.candidates.length;
   const tie = round.reason === 'tie';
+  const landed = landedIndex === index;
+  const { course, candidates, winner } = round;
+  const category = course.category && labels[course.category];
+  const title = landed
+    ? `${withDirectionParticle(candidates[winner].name)} 결정됐어요!`
+    : tie
+      ? `${n === 2 ? '두 곳' : n + '곳'}이 같은 표를 받았어요!`
+      : `${withTopicParticle(category ?? course.name)} 운에 맡겨 볼까요?`;
+  const subtitle = landed
+    ? `${course.name} · 확정`
+    : tie
+      ? `${course.name} · 최다 득표 동률인 ${n}곳만 정해요.`
+      : `${course.name} · 룰렛으로 정하고 있어요`;
   return (
     <PickingLayout>
       <button
@@ -58,15 +83,16 @@ export default function RouletteSequence({ courses, results, onResult }: Props) 
         <Image src={back} alt="" className="max-w-none" />
       </button>
       <section className="mt-[50px] overflow-x-clip text-center" aria-live="polite">
-        <h1 className="text-h2 tracking-[-0.02em]">
-          {tie ? (n === 2 ? '두 곳' : n + '곳') + '이 같은 표를 받았어요!' : '룰렛으로 정해요!'}
-        </h1>
-        <p className="text-small text-text-muted mt-1">
-          {round.course.name} · {tie ? '최다 득표 동률인 ' : ''}
-          {n}곳만 정해요.
+        <h1 className="text-h2 tracking-[-0.02em] break-keep">{title}</h1>
+        <p className="text-small text-text-muted mt-1">{subtitle}</p>
+        <Wheel key={round.course.id} round={round} landed={landed} />
+        <p className="text-caption text-control-border mt-6">
+          {!landed
+            ? '모두가 같은 결과를 봐요'
+            : index < queue.length - 1
+              ? '잠시 후 다음 룰렛으로 이동해요.'
+              : '잠시 후 약속 결과로 이동해요.'}
         </p>
-        <Wheel key={round.course.id} round={round} />
-        <p className="text-caption text-control-border mt-6">모두가 같은 결과를 봐요</p>
       </section>
     </PickingLayout>
   );
@@ -78,7 +104,7 @@ const colors = [
   'var(--color-accent-soft)',
   'var(--color-primary-soft)',
 ];
-function Wheel({ round }: { round: Round }) {
+function Wheel({ round, landed }: { round: Round; landed: boolean }) {
   const { candidates, winner } = round;
   const slice = 360 / candidates.length;
   const rotation = 1440 - (winner + 0.5) * slice;
@@ -93,7 +119,12 @@ function Wheel({ round }: { round: Round }) {
           { transform: 'rotate(0deg)' },
           { transform: 'rotate(' + (i ? -rotation : rotation) + 'deg)' },
         ],
-        { duration: 2900, delay: 350, fill: 'both', easing: 'cubic-bezier(.18,.64,.22,1)' },
+        {
+          duration: SPIN_MS,
+          delay: SPIN_DELAY,
+          fill: 'both',
+          easing: 'cubic-bezier(.18,.64,.22,1)',
+        },
       ),
     );
     return () => spins.forEach((spin) => spin.cancel());
@@ -163,7 +194,7 @@ function Wheel({ round }: { round: Round }) {
         className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
       />
       <Image
-        src={ttory}
+        src={landed ? happy : ttory}
         width={60}
         height={60}
         alt=""
