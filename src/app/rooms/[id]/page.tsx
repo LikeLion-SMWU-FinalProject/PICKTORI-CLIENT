@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { use } from 'react';
 import { roomActions } from '@/api/room';
 import RoomMain from '@/components/room/main/RoomMain';
-import RoomLanding from '@/components/onboarding/RoomLanding';
+import LiveRoom from '@/components/room/main/LiveRoom';
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -17,7 +17,7 @@ export default function RoomPage({ params, searchParams }: Props) {
   const router = useRouter();
   if (/^\d+$/.test(id)) {
     return (
-      <RoomLanding
+      <LiveRoom
         key={id}
         id={id}
         created={created === '1'}

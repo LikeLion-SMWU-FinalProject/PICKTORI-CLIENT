@@ -13,13 +13,6 @@ type RoomInfo = {
   joinRestrictionReason: string | null;
 };
 
-type RoomLanding = Omit<RoomInfo, 'canJoin' | 'joinRestrictionReason'> & {
-  inviteUrl: string | null;
-  canInvite: boolean;
-  memberAvatars: { initial: string }[];
-  courses: { courseId: number; name: string; placeCount: number; displayOrder: number }[];
-};
-
 function invitationPath(code: string) {
   return '/rooms/invitations/' + encodeURIComponent(code);
 }
@@ -84,10 +77,3 @@ export const inviteActions: InviteActions = {
     }
   },
 };
-
-export async function getRoomLanding(id: string, signal: AbortSignal) {
-  const data = await apiRequest<RoomLanding>('/rooms/' + encodeURIComponent(id), { signal });
-  // 서버의 /invitations/{code}를 프론트 초대 경로로 변환한다.
-  const code = data.inviteUrl?.match(/\/(?:invitations|r)\/([^/?#]+)/)?.[1];
-  return { ...data, inviteUrl: code ? new URL('/r/' + code, window.location.origin).href : null };
-}
