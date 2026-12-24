@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import type { ReactNode } from 'react';
 import AppHeader from '@/components/common/AppHeader';
 import BottomCTA from '@/components/common/BottomCTA';
 import Button from '@/components/common/Button';
@@ -27,6 +28,46 @@ type Props = {
   onResult: () => void;
   onRequest: () => Promise<string>;
 };
+
+export function RoomHomeLayout({
+  summary,
+  onInvite,
+  children,
+  footer,
+}: {
+  summary: ReactNode;
+  onInvite?: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <main className="bg-background text-text flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] tracking-[-0.01em]">
+      <AppHeader onInvite={onInvite} />
+      <div className="flex flex-col gap-5 px-5 pt-4 pb-3">
+        <div className="border-border flex flex-col gap-5 border-b pb-5">{summary}</div>
+        {children}
+      </div>
+      {footer && <div className="bg-background sticky bottom-0 mt-auto">{footer}</div>}
+    </main>
+  );
+}
+
+export function EmptyRoom({ onAdd }: { onAdd?: () => void }) {
+  return (
+    <section className="flex flex-col items-center pt-20 text-center">
+      <Image src={question} alt="" width={132} height={132} className="size-33" />
+      <h2 className="text-h1 mt-3 tracking-[-0.02em]">무엇을 정할까요?</h2>
+      <p className="text-small text-text-muted mt-1">
+        {onAdd ? '코스를 추가하고 가고 싶은 장소를 모아봐요' : '아직 추가된 코스가 없어요.'}
+      </p>
+      {onAdd && (
+        <Button className="mt-6" onClick={onAdd}>
+          + 코스 추가
+        </Button>
+      )}
+    </section>
+  );
+}
 
 /** 약속방 메인. 방장/참여자, 진행 상태에 따라 구성이 달라진다. */
 export default function RoomHome(props: Props) {
@@ -137,50 +178,49 @@ export default function RoomHome(props: Props) {
   }
 
   return (
-    <main className="bg-background text-text flex min-h-dvh flex-col pt-[env(safe-area-inset-top)] tracking-[-0.01em]">
-      <AppHeader onInvite={() => onSheet({ kind: 'invite' })} />
-      <div className="flex flex-col gap-5 px-5 pt-4 pb-3">
-        <div className="border-border flex flex-col gap-5 border-b pb-5">
-          <RoomSummary state={state} onEdit={isHost ? (kind) => onSheet({ kind }) : undefined} />
+    <RoomHomeLayout
+      onInvite={() => onSheet({ kind: 'invite' })}
+      footer={footer()}
+      summary={
+        <>
+          <RoomSummary
+            room={state.room}
+            names={members.map((m) => m.name)}
+            count={members.length}
+            dimmed={
+              phase === 'picking' ? members.slice(0, 4).map((m) => !votedIds.includes(m.id)) : []
+            }
+            onEdit={isHost ? (kind) => onSheet({ kind }) : undefined}
+          />
           {phase === 'picking' && !isHost && (
             <ProgressCard state={state} card={false} onRequest={props.onRequest} />
           )}
-        </div>
+        </>
+      }
+    >
+      {phase === 'picking' && isHost && (
+        <ProgressCard state={state} card onRequest={props.onRequest} />
+      )}
 
-        {phase === 'picking' && isHost && (
-          <ProgressCard state={state} card onRequest={props.onRequest} />
-        )}
-
-        {empty ? (
-          <section className="flex flex-col items-center pt-20 text-center">
-            <Image src={question} alt="" width={132} height={132} className="size-33" />
-            <h2 className="text-h1 mt-3 tracking-[-0.02em]">무엇을 정할까요?</h2>
-            <p className="text-small text-text-muted mt-1">
-              코스를 추가하고 가고 싶은 장소를 모아봐요
-            </p>
-            <Button className="mt-6" onClick={props.onAddCourse}>
-              + 코스 추가
-            </Button>
-          </section>
-        ) : (
-          <section className="flex flex-col gap-3">
-            {revealing && <h2 className="text-body-strong">결과를 확인하고 있어요</h2>}
-            {completed && <h2 className="text-body-strong">약속이 완성됐어요!</h2>}
-            <ul className="grid gap-2">{courses.map(row)}</ul>
-            {collecting && (
-              <button
-                type="button"
-                onClick={props.onAddCourse}
-                className="rounded-card border-control-border text-body-strong text-text-muted flex h-[58px] items-center justify-center gap-1.5 border border-dashed"
-              >
-                <Image src={plus} alt="" />
-                코스 추가
-              </button>
-            )}
-          </section>
-        )}
-      </div>
-      <div className="bg-background sticky bottom-0 mt-auto">{footer()}</div>
-    </main>
+      {empty ? (
+        <EmptyRoom onAdd={props.onAddCourse} />
+      ) : (
+        <section className="flex flex-col gap-3">
+          {revealing && <h2 className="text-body-strong">결과를 확인하고 있어요</h2>}
+          {completed && <h2 className="text-body-strong">약속이 완성됐어요!</h2>}
+          <ul className="grid gap-2">{courses.map(row)}</ul>
+          {collecting && (
+            <button
+              type="button"
+              onClick={props.onAddCourse}
+              className="rounded-card border-control-border text-body-strong text-text-muted flex h-[58px] items-center justify-center gap-1.5 border border-dashed"
+            >
+              <Image src={plus} alt="" />
+              코스 추가
+            </button>
+          )}
+        </section>
+      )}
+    </RoomHomeLayout>
   );
 }
