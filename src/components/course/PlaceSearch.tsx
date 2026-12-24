@@ -17,16 +17,29 @@ type Props = {
 export default function PlaceSearch({ data, reference, search, onSelect, busy }: Props) {
   const [input, setInput] = useState('');
   const [attempt, retry] = useState(0);
+  const [page, setPage] = useState(1);
+  const courseId = reference ? undefined : data.courseId;
+  function changePage(next: number) {
+    setPage(next);
+    setResponse(undefined);
+  }
   const query = input.trim();
-  const [response, setResponse] = useState<{ query: string; items: SearchPlace[] | null }>();
+  const [response, setResponse] = useState<{
+    query: string;
+    items: SearchPlace[] | null;
+    hasNext?: boolean;
+  }>();
   const roomId = data.roomId;
   useEffect(() => {
     if (!query) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const items = await search(roomId, query, controller.signal);
-        if (!controller.signal.aborted) setResponse({ query, items });
+        const result = await search(roomId, query, controller.signal, courseId, page);
+        const { items, hasNext } = Array.isArray(result)
+          ? { items: result, hasNext: false }
+          : result;
+        if (!controller.signal.aborted) setResponse({ query, items, hasNext });
       } catch {
         if (!controller.signal.aborted) setResponse({ query, items: null });
       }
@@ -35,10 +48,10 @@ export default function PlaceSearch({ data, reference, search, onSelect, busy }:
       clearTimeout(timer);
       controller.abort();
     };
-  }, [roomId, query, search, attempt]);
+  }, [roomId, query, search, attempt, page, courseId]);
   const items = response?.query === query ? response.items : undefined;
   const added = new Set(data.places.map((p) => p.sourceId));
-  const duplicate = (p: SearchPlace) => !reference && added.has(p.sourceId);
+  const duplicate = (p: SearchPlace) => !reference && (p.alreadyAdded || added.has(p.sourceId));
   return (
     <>
       <div className="rounded-input bg-surface ring-text mx-5 flex h-[52px] shrink-0 items-center gap-2 px-4 ring-[1.5px] ring-inset">
@@ -51,7 +64,7 @@ export default function PlaceSearch({ data, reference, search, onSelect, busy }:
           disabled={busy}
           onChange={(e) => {
             setInput(e.target.value);
-            if (e.target.value.trim() !== query) setResponse(undefined);
+            if (e.target.value.trim() !== query) changePage(1);
           }}
         />
         {input && (
@@ -60,7 +73,7 @@ export default function PlaceSearch({ data, reference, search, onSelect, busy }:
             className="flex h-11 items-center"
             onClick={() => {
               setInput('');
-              setResponse(undefined);
+              changePage(1);
             }}
           >
             <Image src={items?.some(duplicate) ? mutedClear : clear} alt="" />
@@ -68,7 +81,7 @@ export default function PlaceSearch({ data, reference, search, onSelect, busy }:
         )}
       </div>
       {query && (
-        <div className="mt-6 min-h-0 overflow-y-auto px-5 pb-8">
+        <div key={page} className="mt-6 min-h-0 overflow-y-auto px-5 pb-8">
           {items === undefined ? (
             <p role="status">검색 중…</p>
           ) : items === null ? (
@@ -113,6 +126,25 @@ export default function PlaceSearch({ data, reference, search, onSelect, busy }:
                 )}
               </button>
             ))
+          )}
+          {(page > 1 || response?.hasNext) && (
+            <div className="flex justify-around py-4">
+              <button
+                disabled={busy || page === 1}
+                className="disabled:opacity-40"
+                onClick={() => changePage(page - 1)}
+              >
+                이전
+              </button>
+              <span>{page}</span>
+              <button
+                disabled={busy || !response?.hasNext}
+                className="disabled:opacity-40"
+                onClick={() => changePage(page + 1)}
+              >
+                다음
+              </button>
+            </div>
           )}
         </div>
       )}

@@ -1,5 +1,6 @@
 'use client';
 
+import { ApiError } from '@/api/client';
 import Image from 'next/image';
 import { useRef, useState } from 'react';
 import type { CourseActions, CourseDetailData, CourseSheet } from '@/types/course';
@@ -16,6 +17,7 @@ type Props = {
   data: CourseDetailData;
   actions: CourseActions;
   onBack: () => void;
+  onSaved?: () => void;
 };
 type SearchMode = 'place' | 'reference' | null;
 
@@ -25,7 +27,7 @@ export default function CourseDetail(props: Props) {
   return <Detail key={JSON.stringify([roomId, courseId, readOnly])} {...props} />;
 }
 
-function Detail({ data, actions, onBack }: Props) {
+function Detail({ data, actions, onBack, onSaved }: Props) {
   const { roomId, courseId, readOnly, reference, places } = data;
   const [mode, setMode] = useState<SearchMode>(null);
   const [selected, select] = useState<Id | null>(null);
@@ -55,16 +57,19 @@ function Detail({ data, actions, onBack }: Props) {
     setError('');
     try {
       await task();
+      onSaved?.();
       search(null);
       select(null);
-    } catch {
-      setError('저장하지 못했어요. 다시 시도해 주세요.');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : '저장하지 못했어요. 다시 시도해 주세요.');
     } finally {
       setBusy(false);
     }
   }
   function confirm(text: string) {
     if (!sheet) return;
+    if ((sheet.kind === 'add' || sheet.kind === 'edit') && !text)
+      return setError('추천 한마디를 입력해 주세요.');
     switch (sheet.kind) {
       case 'reference':
         return save(() => actions.setReference(roomId, null));
@@ -75,7 +80,12 @@ function Detail({ data, actions, onBack }: Props) {
       case 'delete':
       case 'edit': {
         const id = sheet.place.id;
-        if (!places.some((p) => p.id === id && p.canEdit))
+        if (
+          !places.some(
+            (p) =>
+              p.id === id && (sheet.kind === 'delete' ? (p.canDelete ?? p.canEdit) : p.canEdit),
+          )
+        )
           return setError('이 장소를 수정할 수 없어요.');
         return save(() =>
           sheet.kind === 'delete'
@@ -135,7 +145,7 @@ function Detail({ data, actions, onBack }: Props) {
               ? '고르기가 시작되어 장소를 수정할 수 없어요.'
               : '가고 싶은 장소를 검색해 추가해요'}
           </p>
-          {!readOnly && (
+          {!readOnly && data.canAddPlace !== false && (
             <button
               className="rounded-button bg-primary text-body-strong mt-6 h-14 w-full"
               onClick={() => search('place')}
@@ -166,12 +176,20 @@ function Detail({ data, actions, onBack }: Props) {
                 selected={p.id === current}
                 index={i}
                 onSelect={() => focusPlace(p.id)}
-                onEdit={!readOnly && p.canEdit ? () => open({ kind: 'edit', place: p }) : undefined}
+                onEdit={
+                  !readOnly && p.canEdit
+                    ? () => open({ kind: 'edit', place: p })
+                    : !readOnly && p.canDelete
+                      ? () => open({ kind: 'delete', place: p })
+                      : undefined
+                }
               />
             ))}
-            {readOnly ? (
+            {readOnly || data.canAddPlace === false ? (
               <p className="text-caption text-text-muted pt-2 text-center">
-                고르기가 시작되어 장소를 수정할 수 없어요.
+                {readOnly
+                  ? '고르기가 시작되어 장소를 수정할 수 없어요.'
+                  : '더 이상 장소를 추가할 수 없어요.'}
               </p>
             ) : (
               <button
