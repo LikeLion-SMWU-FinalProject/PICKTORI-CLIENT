@@ -10,7 +10,7 @@ type Props = {
   /** 정해진 항목은 회색 카드 */
   decided?: boolean;
   underline?: boolean;
-  onOpen: () => void;
+  onOpen?: () => void;
   onMenu?: () => void;
 };
 
@@ -23,6 +23,7 @@ export default function CourseRow(props: Props) {
       <button
         type="button"
         onClick={onOpen}
+        disabled={!onOpen}
         className="flex min-w-0 flex-1 items-center gap-2.5 py-3.5 text-left"
       >
         <CategoryIcon type={category} />
@@ -43,7 +44,7 @@ export default function CourseRow(props: Props) {
           <Image src={more} alt="" />
         </button>
       )}
-      <Image src={right} alt="" aria-hidden className="shrink-0" />
+      {onOpen && <Image src={right} alt="" aria-hidden className="shrink-0" />}
     </li>
   );
 }

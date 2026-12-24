@@ -3,18 +3,20 @@ import AvatarStack from '@/components/common/AvatarStack';
 import calendar from '@/assets/picking/calendar.svg';
 import more from '@/assets/picking/more.svg';
 import pin from '@/assets/picking/pin.svg';
-import type { RoomState } from '@/types/roomMain';
+import type { Room } from '@/types/room';
 import { formatDate } from '@/utils/date';
 
 type Props = {
-  state: RoomState;
+  room: Room;
+  names: string[];
+  count: number;
+  dimmed?: boolean[];
   /** 방장에게만 전달. 없으면 날짜와 지역은 읽기 전용 */
   onEdit?: (kind: 'manage' | 'date' | 'region') => void;
 };
 
 /** 약속 이름, 날짜, 지역, 참여자 */
-export default function RoomSummary({ state, onEdit }: Props) {
-  const { room, members, votedIds, phase } = state;
+export default function RoomSummary({ room, names, count, dimmed, onEdit }: Props) {
   const details = [
     {
       kind: 'date' as const,
@@ -58,14 +60,8 @@ export default function RoomSummary({ state, onEdit }: Props) {
           ))}
         </div>
         <div className="flex items-center gap-2.5">
-          <AvatarStack
-            size="md"
-            names={members.slice(0, 4).map((m) => m.name)}
-            dimmed={
-              phase === 'picking' ? members.slice(0, 4).map((m) => !votedIds.includes(m.id)) : []
-            }
-          />
-          <span className="text-body text-text-muted">{members.length}명 참여 중</span>
+          <AvatarStack size="md" names={names.slice(0, 4)} dimmed={dimmed} />
+          <span className="text-body text-text-muted">{count}명 참여 중</span>
         </div>
       </div>
     </section>
