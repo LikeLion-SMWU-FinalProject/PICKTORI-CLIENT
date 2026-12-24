@@ -11,19 +11,18 @@ import Button from '../common/Button';
 import PinInput from '../common/PinInput';
 import TextField from '../common/TextField';
 import DateStep from '../room/bottomsheet/DateStep';
-import InviteShare from '../room/bottomsheet/InviteShare';
 import RegionStep from '../room/bottomsheet/RegionStep';
 import DetailChip from './DetailChip';
 import { formatDate } from '@/utils/date';
 
 type Props = {
   createRoom: (room: NewRoom) => Promise<CreatedRoom>;
-  shareKakao?: (url: string) => Promise<void>;
   onBack: () => void;
-  onDone: () => void;
+  /** 생성 성공. 초대 시트는 약속방 메인 화면으로 진입 후 띄운다. */
+  onCreated: (room: CreatedRoom) => void;
 };
 
-export default function CreateRoom({ createRoom, shareKakao, onBack, onDone }: Props) {
+export default function CreateRoom({ createRoom, onBack, onCreated }: Props) {
   const [name, setName] = useState('');
   const [date, setDate] = useState('');
   const [region, setRegion] = useState('');
@@ -32,7 +31,6 @@ export default function CreateRoom({ createRoom, shareKakao, onBack, onDone }: P
   const [sheet, setSheet] = useState<'date' | 'region' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [created, setCreated] = useState<CreatedRoom | null>(null);
   const ready = !!name.trim() && !!nickname.trim() && pin.length === 4;
 
   async function submit(event: FormEvent) {
@@ -48,10 +46,9 @@ export default function CreateRoom({ createRoom, shareKakao, onBack, onDone }: P
         nickname: nickname.trim(),
         pin,
       });
-      setCreated(room);
+      onCreated(room);
     } catch {
       setError('약속방을 만들지 못했어요. 다시 시도해 주세요.');
-    } finally {
       setBusy(false);
     }
   }
@@ -121,7 +118,7 @@ export default function CreateRoom({ createRoom, shareKakao, onBack, onDone }: P
               )
             }
           >
-            <Button type="submit" disabled={!ready || busy || !!created}>
+            <Button type="submit" disabled={!ready || busy}>
               {busy ? '약속방 만드는 중...' : '약속방 만들기'}
             </Button>
           </BottomCTA>
@@ -149,16 +146,6 @@ export default function CreateRoom({ createRoom, shareKakao, onBack, onDone }: P
               setRegion(value);
               setSheet(null);
             }}
-          />
-        </BottomSheet>
-      )}
-      {created && (
-        <BottomSheet label="친구 초대" onClose={onDone}>
-          <InviteShare
-            title="약속방이 만들어졌어요!"
-            url={created.inviteUrl}
-            capacity={created.capacity}
-            shareKakao={shareKakao}
           />
         </BottomSheet>
       )}

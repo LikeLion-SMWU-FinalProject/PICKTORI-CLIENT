@@ -13,8 +13,8 @@ export default function InvitePage({ params }: { params: Promise<{ code: string 
       key={code}
       code={code}
       actions={inviteActions}
-      // TODO: 약속방 메인 화면 연결
-      onEntered={() => router.push('/')}
+      // 임시 API: 입장한 참여자 화면으로 이동
+      onEntered={() => router.push('/rooms/guest')}
       onCreateRoom={() => router.push('/rooms/new')}
     />
   );
