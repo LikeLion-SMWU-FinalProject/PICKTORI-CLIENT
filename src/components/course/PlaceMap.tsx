@@ -24,7 +24,7 @@ type Props = {
 };
 
 export default function PlaceMap({
-  data: { places, reference, readOnly },
+  data: { places, reference, readOnly, canModifyReferencePlace },
   selected,
   onSelect,
   onReference,
@@ -44,7 +44,7 @@ export default function PlaceMap({
             {reference?.name ?? '아직 기준 장소가 없어요'}
           </p>
         </div>
-        {!readOnly && (
+        {!readOnly && canModifyReferencePlace !== false && (
           <button
             className="text-small text-text-muted h-11 underline underline-offset-2"
             onClick={onReference}

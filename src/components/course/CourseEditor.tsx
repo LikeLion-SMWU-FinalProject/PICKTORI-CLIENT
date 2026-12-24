@@ -85,7 +85,7 @@ export default function CourseEditor({
           >
             <div className="flex items-center justify-between gap-3">
               <h2 className={heading}>{adding ? '이 장소를 추천할까요?' : place.name}</h2>
-              {!adding && (
+              {sheet.kind === 'edit' && sheet.place.canDelete !== false && (
                 <button
                   type="button"
                   className="grid size-10 shrink-0 place-items-center"
