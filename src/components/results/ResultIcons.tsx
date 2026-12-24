@@ -7,6 +7,8 @@ import play from '@/assets/results/play.svg';
 import foodSmall from '@/assets/results/food-small.svg';
 import cafeSmall from '@/assets/results/cafe-small.svg';
 import playSmall from '@/assets/results/play-small.svg';
+import drink from '@/assets/icons/category/drink.svg';
+import etc from '@/assets/icons/category/etc.svg';
 import yellow from '@/assets/results/yellow.svg';
 import peach from '@/assets/results/peach.svg';
 import blue from '@/assets/results/blue.svg';
@@ -15,6 +17,8 @@ export const categories = {
   food: { icon: food, small: foodSmall, pin: yellow, color: 'bg-primary-soft' },
   cafe: { icon: cafe, small: cafeSmall, pin: peach, color: 'bg-accent-soft' },
   play: { icon: play, small: playSmall, pin: blue, color: 'bg-sky' },
+  drink: { icon: drink, small: drink, pin: blue, color: 'bg-[#e9f2e4]' },
+  etc: { icon: etc, small: etc, pin: blue, color: 'bg-disabled' },
 };
 
 export function CategoryIcon({

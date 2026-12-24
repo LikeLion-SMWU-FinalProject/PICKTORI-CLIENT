@@ -6,7 +6,7 @@ export type NewRoom = {
   pin: string;
 };
 
-export type CreatedRoom = { inviteUrl: string; capacity: number };
+export type CreatedRoom = { id: string };
 
 export type InvitePreview = {
   name: string;

@@ -1,6 +1,6 @@
 import type { PickingCourse, PickingResult } from '@/types/picking';
 
-export function startMode(courses: PickingCourse[]) {
+export function startMode(courses: Pick<PickingCourse, 'places'>[]) {
   if (!courses.length || courses.some((c) => !c.places.length)) return 'blocked';
   return courses.every((c) => c.places.length === 1) ? 'confirm' : 'configure';
 }

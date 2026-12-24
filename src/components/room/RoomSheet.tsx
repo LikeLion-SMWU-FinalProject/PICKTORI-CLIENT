@@ -100,7 +100,7 @@ function SheetContent({ room, target, actions, onClose }: Props) {
       case 'invite':
         return (
           <InviteShare
-            title="친구들과 함께 정해요!"
+            title={view.created ? '약속방이 만들어졌어요!' : '친구들과 함께 정해요!'}
             url={room.inviteUrl}
             capacity={room.capacity}
             shareKakao={actions.shareKakao}

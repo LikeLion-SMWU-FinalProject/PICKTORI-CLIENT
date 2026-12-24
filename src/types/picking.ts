@@ -1,3 +1,4 @@
+import type { ResultCourse } from './results';
 import type { Id } from './room';
 import type { StaticImageData } from 'next/image';
 
@@ -7,6 +8,8 @@ export type PickingCourse = {
   name: string;
   icon: StaticImageData | string;
   places: Place[];
+  /** 룰렛 제목에 쓰는 코스 종류 */
+  category?: ResultCourse['category'];
   method?: 'vote' | 'roulette';
 };
 export type Vote = { courseId: Id; placeIds: Id[] };

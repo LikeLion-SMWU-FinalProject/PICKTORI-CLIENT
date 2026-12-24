@@ -3,16 +3,17 @@
 //   /r/full       인원 초과          /r/done       완성된 약속
 //   /r/missing    없는 링크          /r/offline    네트워크 오류
 // 비밀번호: 1234
-import type { CreatedRoom, InviteActions } from '@/types/onboarding';
+import type { CreatedRoom, InviteActions, NewRoom } from '@/types/onboarding';
+import { addRoom } from './room';
 
 const members = ['진하', '민지', '수아'];
 const wait = () => new Promise((resolve) => setTimeout(resolve, 500));
 let failCount = 0;
 let lockedUntil = 0;
 
-export async function createRoom(): Promise<CreatedRoom> {
+export async function createRoom(room: NewRoom): Promise<CreatedRoom> {
   await wait();
-  return { inviteUrl: `${window.location.origin}/r/demo`, capacity: 6 };
+  return { id: addRoom(room) };
 }
 
 export const inviteActions: InviteActions = {

@@ -10,8 +10,7 @@ export default function NewRoomPage() {
     <CreateRoom
       createRoom={createRoom}
       onBack={() => router.push('/')}
-      // TODO: 약속방 메인 화면 연결
-      onDone={() => router.push('/')}
+      onCreated={({ id }) => router.replace(`/rooms/${id}?created=1`)}
     />
   );
 }

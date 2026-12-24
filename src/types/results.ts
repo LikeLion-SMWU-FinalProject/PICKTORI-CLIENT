@@ -5,7 +5,7 @@ import type { Place, PickingResult } from './picking';
 export type ResultCourse = {
   courseId: Id;
   name: string;
-  category: 'food' | 'cafe' | 'play';
+  category: 'food' | 'cafe' | 'play' | 'drink' | 'etc';
 };
 
 // 공유 링크 조회용. 참여자 및 투표 정보는 이 모델에 포함하지 않는다.
