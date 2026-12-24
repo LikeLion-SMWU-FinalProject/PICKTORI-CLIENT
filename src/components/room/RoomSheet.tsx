@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { ApiError } from '@/api/client';
 import { useEffect, useState } from 'react';
 import edit from '@/assets/icons/edit.svg';
 import users from '@/assets/icons/members.svg';
@@ -20,7 +21,11 @@ const outline = button + ' border border-control-border';
 const heading = 'text-h2 tracking-[-0.02em] break-all';
 const hint = 'mt-1 text-small text-text-muted';
 
-type Props = { room: Room; target: RoomSheetTarget; actions: RoomActions; onClose: () => void };
+type Management = Omit<RoomActions, 'deleteCourse' | 'renameCourse'>;
+type Props = { room: Room; onClose: () => void } & (
+  | { target: RoomSheetTarget; actions: RoomActions }
+  | { target: Exclude<RoomSheetTarget, { kind: 'course' }>; actions: Management }
+);
 type View =
   | RoomSheetTarget
   | { kind: 'roomName' | 'members' }
@@ -50,8 +55,12 @@ function SheetContent({ room, target, actions, onClose }: Props) {
     try {
       await task();
       onClose();
-    } catch {
-      setError('요청을 완료하지 못했어요. 다시 시도해 주세요.');
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? (err.errors[0]?.message ?? err.message)
+          : '요청을 완료하지 못했어요. 다시 시도해 주세요.',
+      );
     } finally {
       setBusy(false);
     }
@@ -115,6 +124,7 @@ function SheetContent({ room, target, actions, onClose }: Props) {
           />
         );
       case 'delete': {
+        if (!('deleteCourse' in actions)) return null;
         const { course } = view;
         return (
           <>
@@ -156,12 +166,10 @@ function SheetContent({ room, target, actions, onClose }: Props) {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (value)
-                void run(() =>
-                  course
-                    ? actions.renameCourse(room.id, course.id, value)
-                    : actions.renameRoom(room.id, value),
-                );
+              if (!value) return;
+              if (!course) void run(() => actions.renameRoom(room.id, value));
+              else if ('renameCourse' in actions)
+                void run(() => actions.renameCourse(room.id, course.id, value));
             }}
           >
             <h2 className={heading}>{label + ' 수정'}</h2>
@@ -223,14 +231,25 @@ function Members({
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    load(roomId, signal)
-      .then((data) => {
-        if (!signal.aborted) setMembers(data);
-      })
-      .catch(() => {
-        if (!signal.aborted) setFailed(true);
-      });
-    return () => controller.abort();
+    async function refresh() {
+      await load(roomId, signal)
+        .then((data) => {
+          if (!signal.aborted) {
+            setMembers(data);
+            setFailed(false);
+          }
+        })
+        .catch(() => {
+          if (!signal.aborted) setFailed(true);
+        });
+      if (!signal.aborted) timer = window.setTimeout(refresh, 5000);
+    }
+    let timer: number;
+    void refresh();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
   }, [load, roomId]);
   return (
     <>
@@ -249,7 +268,7 @@ function Members({
           </li>
         ))}
       </ul>
-      {!members?.length && (
+      {(failed || !members?.length) && (
         <p className="text-small mb-4 text-center" role="status">
           {failed ? '참여자를 불러오지 못했어요.' : members ? '참여자가 없어요.' : '불러오는 중…'}
         </p>
