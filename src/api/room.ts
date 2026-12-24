@@ -8,7 +8,6 @@
 import type { CoursePlace, SearchPlace } from '@/types/course';
 import type { Vote } from '@/types/picking';
 import type { BallotResult } from '@/types/results';
-import type { NewRoom } from '@/types/onboarding';
 import type { Id } from '@/types/room';
 import type { Method, RoomCourse, RoomMainActions, RoomState } from '@/types/roomMain';
 
@@ -134,16 +133,6 @@ function seed(id: string): RoomState {
   if (id === 'late') state.votedIds = [1, 3];
   if (id === 'done') complete(state);
   return state;
-}
-
-/** 방 만들기에서 입력한 내용으로 빈 약속방을 추가한다. */
-export function addRoom({ name, date, region, nickname }: NewRoom) {
-  const id = `new-${rooms.size + 1}-${Date.now()}`;
-  const state = seed('empty');
-  state.room = { ...state.room, id, name, date, region };
-  state.members = [{ id: state.meId, name: nickname, isHost: true }];
-  rooms.set(id, state);
-  return id;
 }
 
 function find(roomId: Id) {

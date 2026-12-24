@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import yay from '@/assets/images/ttory/ttory_yay1.png';
 import type { EnterRequest, EnterResult, InvitePreview } from '@/types/onboarding';
 import BottomSheet from '../BottomSheet';
-import AvatarStack from '../common/AvatarStack';
+import { ApiError } from '@/api/client';
 import BottomCTA from '../common/BottomCTA';
 import Button from '../common/Button';
 import PinInput from '../common/PinInput';
@@ -17,7 +17,8 @@ type Props = {
   mode: EnterRequest['mode'];
   onModeChange: (mode: EnterRequest['mode']) => void;
   enter: (request: EnterRequest) => Promise<EnterResult>;
-  onResult: (result: 'entered' | 'full' | 'completed') => void; // 입장 성공 | 인원 초과 | 완료
+  onEntered: (roomId: string) => void;
+  onMissing: () => void;
 };
 
 function useCountdown(until: number) {
@@ -33,11 +34,18 @@ function useCountdown(until: number) {
 }
 
 /** 초대 입장 · 재입장 화면 */
-export default function EnterForm({ invite, mode, onModeChange, enter, onResult }: Props) {
+export default function EnterForm({
+  invite,
+  mode,
+  onModeChange,
+  enter,
+  onEntered,
+  onMissing,
+}: Props) {
   const [nickname, setNickname] = useState('');
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
-  const [failCount, setFailCount] = useState(0);
+  const [mismatch, setMismatch] = useState(false);
   const [nicknameTaken, setNicknameTaken] = useState(false);
   const [lockedUntil, setLockedUntil] = useState(0);
   const [error, setError] = useState('');
@@ -58,7 +66,7 @@ export default function EnterForm({ invite, mode, onModeChange, enter, onResult 
       switch (result.type) {
         case 'mismatch':
           setPin('');
-          setFailCount(result.failCount);
+          setMismatch(true);
           if (!rejoin) {
             setNicknameTaken(true);
             onModeChange('rejoin');
@@ -66,15 +74,23 @@ export default function EnterForm({ invite, mode, onModeChange, enter, onResult 
           break;
         case 'locked':
           setPin('');
-          setFailCount(0);
+          setMismatch(false);
           setLockedUntil(result.until);
           if (!rejoin) onModeChange('rejoin');
           break;
-        default:
-          onResult(result.type);
+        case 'entered':
+          onEntered(result.roomId);
+          break;
+        case 'missing':
+          onMissing();
+          break;
       }
-    } catch {
-      setError('입장하지 못했어요. 다시 시도해 주세요.');
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? (err.errors[0]?.message ?? err.message)
+          : '입장하지 못했어요. 다시 시도해 주세요.',
+      );
     } finally {
       setBusy(false);
     }
@@ -83,7 +99,8 @@ export default function EnterForm({ invite, mode, onModeChange, enter, onResult 
   function startAsNewMember() {
     setNickname('');
     setPin('');
-    setFailCount(0);
+    setMismatch(false);
+    setLockedUntil(0);
     setNicknameTaken(false);
     setForgot(false);
     onModeChange('join');
@@ -96,9 +113,7 @@ export default function EnterForm({ invite, mode, onModeChange, enter, onResult 
           <div className="flex flex-col items-center text-center">
             <Image src={yay} alt="" width={160} height={160} loading="eager" />
             <p className="text-caption text-text-muted mt-2">
-              {rejoin
-                ? '다시 왔네요! 내 닉네임을 알려 주세요'
-                : `${invite.hostName}님이 약속에 초대했어요`}
+              {rejoin ? '다시 왔네요! 내 닉네임을 알려 주세요' : '약속에 초대받았어요'}
             </p>
             <h1 className="text-h1 mt-5 tracking-[-0.02em] break-all">{invite.name}</h1>
             {details.length > 0 && (
@@ -107,8 +122,7 @@ export default function EnterForm({ invite, mode, onModeChange, enter, onResult 
               </p>
             )}
             <div className="mt-2 flex items-center gap-1.5">
-              <AvatarStack names={invite.memberNames} />
-              <p className="text-caption text-text-muted">{invite.memberNames.length}명 참여 중</p>
+              <p className="text-caption text-text-muted">{invite.memberCount}명 참여 중</p>
             </div>
           </div>
           <div className="mt-12">
@@ -118,7 +132,8 @@ export default function EnterForm({ invite, mode, onModeChange, enter, onResult 
               value={nickname}
               onChange={(value) => {
                 setNickname(value);
-                setFailCount(0);
+                setMismatch(false);
+                setLockedUntil(0);
                 setNicknameTaken(false);
               }}
               maxLength={10}
@@ -146,9 +161,7 @@ export default function EnterForm({ invite, mode, onModeChange, enter, onResult 
               error={
                 locked
                   ? `5번 틀렸어요. 1분 뒤에 다시 시도해 주세요. (${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')})`
-                  : failCount > 0 &&
-                    !pin &&
-                    `비밀번호가 달라요. 다시 입력해 주세요. (${failCount}/5)`
+                  : mismatch && !pin && '비밀번호가 달라요. 다시 입력해 주세요.'
               }
             />
           </div>

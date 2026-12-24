@@ -1,51 +1,93 @@
-// 임시 API
-//   /r/demo       처음 입장          /r/returning  재입장
-//   /r/full       인원 초과          /r/done       완성된 약속
-//   /r/missing    없는 링크          /r/offline    네트워크 오류
-// 비밀번호: 1234
 import type { CreatedRoom, InviteActions, NewRoom } from '@/types/onboarding';
-import { addRoom } from './room';
+import { ApiError, apiRequest } from './client';
 
-const members = ['진하', '민지', '수아'];
-const wait = () => new Promise((resolve) => setTimeout(resolve, 500));
-let failCount = 0;
-let lockedUntil = 0;
+type RoomInfo = {
+  roomId: number;
+  name: string;
+  meetingDate: string | null;
+  region: string | null;
+  status: string;
+  memberCount: number;
+  maxMembers: number;
+  canJoin: boolean;
+  joinRestrictionReason: string | null;
+};
 
-export async function createRoom(room: NewRoom): Promise<CreatedRoom> {
-  await wait();
-  return { id: addRoom(room) };
+type RoomLanding = Omit<RoomInfo, 'canJoin' | 'joinRestrictionReason'> & {
+  inviteUrl: string | null;
+  canInvite: boolean;
+  memberAvatars: { initial: string }[];
+  courses: { courseId: number; name: string; placeCount: number; displayOrder: number }[];
+};
+
+function invitationPath(code: string) {
+  return '/rooms/invitations/' + encodeURIComponent(code);
+}
+
+export async function createRoom({
+  name,
+  nickname,
+  pin,
+  date,
+  region,
+}: NewRoom): Promise<CreatedRoom> {
+  const result = await apiRequest<{ roomId: number }>('/rooms', {
+    method: 'POST',
+    body: { name, nickname, password: pin, meetingDate: date, region },
+  });
+  return { id: String(result.roomId) };
 }
 
 export const inviteActions: InviteActions = {
   async getInvite(code) {
-    await wait();
-    if (code === 'offline') throw new Error('offline');
-    if (code === 'missing') return null;
-    return {
-      name: '연말 송년회',
-      hostName: '진하',
-      date: '2026-12-27',
-      region: '성수',
-      memberNames: code === 'full' ? [...members, '하늘', '도윤', '서준'] : members,
-      capacity: 6,
-      completed: code === 'done',
-      returning: code === 'returning',
-    };
+    try {
+      const data = await apiRequest<RoomInfo>(invitationPath(code));
+      return {
+        name: data.name,
+        date: data.meetingDate,
+        region: data.region,
+        memberCount: data.memberCount,
+        capacity: data.maxMembers,
+        restriction: data.canJoin
+          ? null
+          : data.joinRestrictionReason === 'ROOM_FULL'
+            ? 'full'
+            : data.joinRestrictionReason === 'ROOM_COMPLETED'
+              ? 'completed'
+              : 'picking',
+      };
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'ROOM_NOT_FOUND') return null;
+      throw error;
+    }
   },
-  async enterRoom(_code, { mode, nickname, pin }) {
-    await wait();
-    if (Date.now() < lockedUntil) return { type: 'locked', until: lockedUntil };
-    const known = members.includes(nickname);
-    if ((mode === 'join' && !known) || (known && pin === '1234')) {
-      failCount = 0;
-      return { type: 'entered' };
+  async enterRoom(code, { nickname, pin }) {
+    try {
+      // 서버가 방과 닉네임을 기준으로 신규 입장과 재입장을 구분한다.
+      const result = await apiRequest<{ roomId: number }>(invitationPath(code) + '/join', {
+        method: 'POST',
+        body: { nickname, password: pin },
+      });
+      return { type: 'entered', roomId: String(result.roomId) };
+    } catch (error) {
+      if (error instanceof ApiError) {
+        switch (error.code) {
+          case 'ROOM_NOT_FOUND':
+            return { type: 'missing' };
+          case 'INVALID_PASSWORD':
+            return { type: 'mismatch' };
+          case 'ENTRY_LOCKED':
+            return { type: 'locked', until: Date.now() + 60000 };
+        }
+      }
+      throw error;
     }
-    failCount += 1;
-    if (failCount >= 5) {
-      failCount = 0;
-      lockedUntil = Date.now() + 60_000;
-      return { type: 'locked', until: lockedUntil };
-    }
-    return { type: 'mismatch', failCount };
   },
 };
+
+export async function getRoomLanding(id: string, signal: AbortSignal) {
+  const data = await apiRequest<RoomLanding>('/rooms/' + encodeURIComponent(id), { signal });
+  // 서버의 /invitations/{code}를 프론트 초대 경로로 변환한다.
+  const code = data.inviteUrl?.match(/\/(?:invitations|r)\/([^/?#]+)/)?.[1];
+  return { ...data, inviteUrl: code ? new URL('/r/' + code, window.location.origin).href : null };
+}
