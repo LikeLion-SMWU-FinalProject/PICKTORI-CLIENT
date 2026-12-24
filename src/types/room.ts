@@ -20,4 +20,7 @@ export type RoomActions = {
   shareKakao?: (url: string) => Promise<void>;
 };
 export type RoomSheetTarget =
-  { kind: 'manage' | 'date' | 'region' | 'invite' } | { kind: 'course'; course: Course };
+  | { kind: 'manage' | 'date' | 'region' }
+  /** created: 방을 만든 직후 */
+  | { kind: 'invite'; created?: boolean }
+  | { kind: 'course'; course: Course };
