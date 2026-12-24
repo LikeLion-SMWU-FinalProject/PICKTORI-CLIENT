@@ -13,6 +13,7 @@ const pretendard = localFont({
 export const metadata: Metadata = {
   title: '픽또리',
   description: '친구들과 함께 약속을 완성하는 서비스',
+  icons: { icon: '/favicon.png' },
 };
 
 export const viewport: Viewport = {
