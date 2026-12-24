@@ -1,20 +1,8 @@
 import Image from 'next/image';
 import type { CourseDetailData } from '@/types/course';
 import type { Id } from '@/types/room';
-import { project } from './geo';
+import KakaoPlaceMap from './KakaoPlaceMap';
 import pin from '@/assets/course/pin.svg';
-import map from '@/assets/course/map.svg';
-import origin from '@/assets/course/origin.svg';
-import yellow from '@/assets/course/yellow.svg';
-import peach from '@/assets/course/peach.svg';
-import blue from '@/assets/course/blue.svg';
-import active from '@/assets/course/active.svg';
-import line1 from '@/assets/course/line1.svg';
-import line2 from '@/assets/course/line2.svg';
-import line3 from '@/assets/course/line3.svg';
-
-const pins = [yellow, peach, blue];
-const lines = [line1, line2, line3];
 
 type Props = {
   data: CourseDetailData;
@@ -29,8 +17,6 @@ export default function PlaceMap({
   onSelect,
   onReference,
 }: Props) {
-  const points = project(reference ? [...places, reference] : places);
-  const base = reference ? points[places.length] : null;
   return (
     <section
       aria-label="장소 지도"
@@ -53,69 +39,12 @@ export default function PlaceMap({
           </button>
         )}
       </div>
-      <div className="bg-sky relative h-[min(155px,28dvh)] overflow-hidden">
-        <Image src={map} alt="" className="absolute inset-0 h-[116%] w-full" />
-        <svg
-          aria-hidden
-          viewBox="0 0 360 155"
-          preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-0 size-full"
-        >
-          {base &&
-            places.map((p, i) => {
-              const { x, y } = points[i];
-              const dx = base.x - x,
-                dy = base.y - y;
-              const line = lines[i % lines.length];
-              return (
-                <image
-                  key={p.id}
-                  href={line.src}
-                  width={Math.hypot(dx, dy)}
-                  height={1}
-                  preserveAspectRatio="none"
-                  transform={
-                    'translate(' +
-                    x +
-                    ' ' +
-                    y +
-                    ') rotate(' +
-                    (Math.atan2(dy, dx) * 180) / Math.PI +
-                    ')'
-                  }
-                />
-              );
-            })}
-        </svg>
-        {base && (
-          <Image
-            src={origin}
-            alt="기준 장소"
-            className="absolute -translate-x-1/2 -translate-y-1/2"
-            style={{ left: base.x / 3.6 + '%', top: (100 * base.y) / 155 + '%' }}
-          />
-        )}
-        {places.map((p, i) => {
-          const picked = selected === p.id;
-          const icon = picked && i % 3 === 1 ? active : pins[i % 3];
-          return (
-            <button
-              key={p.id}
-              aria-label={p.name + ' 지도 핀'}
-              aria-pressed={picked}
-              onClick={() => onSelect(p.id)}
-              style={{ left: points[i].x / 3.6 + '%', top: (100 * points[i].y) / 155 + '%' }}
-              className={
-                'absolute h-10 w-8 origin-bottom -translate-x-1/2 -translate-y-full focus-visible:z-20 ' +
-                (picked ? 'z-10 scale-[1.125]' : selected !== null ? 'opacity-55' : '')
-              }
-            >
-              <Image src={icon} alt="" />
-              <span className="text-caption-strong absolute inset-x-0 top-2">{i + 1}</span>
-            </button>
-          );
-        })}
-      </div>
+      <KakaoPlaceMap
+        places={places}
+        reference={reference}
+        selected={selected}
+        onSelect={onSelect}
+      />
     </section>
   );
 }
