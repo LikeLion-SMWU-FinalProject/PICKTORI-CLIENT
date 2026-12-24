@@ -2,7 +2,7 @@ import type { Id, RoomActions } from '@/types/room';
 import type { ResultCourse } from '@/types/results';
 import { apiRequest } from './client';
 
-const categories = {
+export const categories = {
   RESTAURANT: 'food',
   CAFE: 'cafe',
   ACTIVITY: 'play',
@@ -22,6 +22,8 @@ type RoomResponse = {
   me: { memberId: number; role: string };
   inviteUrl: string | null;
   canInvite: boolean;
+  canAddCourse: boolean;
+  canManageCourses: boolean;
   courses: {
     courseId: number;
     name: string;
@@ -46,6 +48,8 @@ export async function fetchRoom(id: Id, signal?: AbortSignal) {
       inviteUrl: code && data.canInvite ? new URL('/r/' + code, window.location.origin).href : null,
     },
     status: data.status,
+    canAddCourse: data.status === 'COLLECTING' && data.canAddCourse,
+    canManageCourses: data.status === 'COLLECTING' && data.canManageCourses,
     isHost: data.me.role === 'HOST',
     memberCount: data.memberCount,
     initials: data.memberAvatars.map((a) => a.initial),
