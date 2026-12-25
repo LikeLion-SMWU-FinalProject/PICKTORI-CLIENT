@@ -6,12 +6,12 @@ import type { Id, Member } from '@/types/room';
 import type { SharedResult, ShareMessage } from '@/types/results';
 import { categories, CategoryIcon, ResultLogo } from './ResultIcons';
 import { resultDate, shareMessage } from './ShareCard';
-import { project } from '@/components/course/geo';
+import KakaoPlaceMap from '@/components/course/KakaoPlaceMap';
 import back from '@/assets/icons/prev.svg';
 import trophy from '@/assets/results/trophy.png';
 import dateIcon from '@/assets/results/date.svg';
 import location from '@/assets/results/location.svg';
-import map from '@/assets/course/map.svg';
+
 import external from '@/assets/course/open.svg';
 
 type Participant = {
@@ -21,7 +21,8 @@ type Participant = {
   onBack: () => void;
   onPicking: () => void;
   createShareLink: (roomId: Id) => Promise<string>;
-  sendMessage: (message: ShareMessage) => Promise<void>;
+  memberCount?: number;
+  sendMessage?: (message: ShareMessage) => Promise<void>;
 };
 type Props = { result: SharedResult } & (Participant | { audience: 'guest'; onCreate: () => void });
 
@@ -34,14 +35,22 @@ export default function RoomResult(props: Props) {
   const participant = props.audience === 'participant';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const [link, setLink] = useState('');
+  const [copied, setCopied] = useState(false);
   async function share() {
     if (!participant || busy) return;
     setBusy(true);
     setError(false);
+    setCopied(false);
     try {
-      const url = await props.createShareLink(props.roomId);
+      const url = link || (await props.createShareLink(props.roomId));
       if (!/^https?:\/\//i.test(url)) throw new Error('Invalid share URL');
-      await props.sendMessage(shareMessage(result, url));
+      setLink(url);
+      if (props.sendMessage) await props.sendMessage(shareMessage(result, url));
+      else {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+      }
     } catch {
       setError(true);
     } finally {
@@ -103,7 +112,7 @@ export default function RoomResult(props: Props) {
                   ))}
                 </div>
                 <span className="text-small text-text-muted">
-                  {props.members.length}명이 함께했어요
+                  {props.memberCount ?? props.members.length}명이 함께했어요
                 </span>
               </div>
             )}
@@ -116,11 +125,27 @@ export default function RoomResult(props: Props) {
           <>
             {error && (
               <p role="alert" className="text-small text-error mb-2">
-                공유하지 못했어요. 다시 시도해 주세요.
+                {link && !props.sendMessage
+                  ? '자동 복사가 안 돼요. 아래 링크를 직접 복사해 주세요.'
+                  : '공유하지 못했어요. 다시 시도해 주세요.'}
               </p>
             )}
+            {copied && (
+              <p role="status" className="text-small mb-2">
+                공유 링크를 복사했어요.
+              </p>
+            )}
+            {link && error && !props.sendMessage && (
+              <input
+                readOnly
+                aria-label="약속 결과 공유 링크"
+                className="rounded-input border-border text-small mb-2 w-full border px-3 py-2"
+                value={link}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+            )}
             <button className={button} disabled={busy} onClick={share}>
-              {busy ? '공유 준비 중…' : '약속 공유하기'}
+              {busy ? '공유 준비 중…' : props.sendMessage ? '약속 공유하기' : '공유 링크 복사'}
             </button>
             <button
               onClick={props.onPicking}
@@ -140,31 +165,28 @@ export default function RoomResult(props: Props) {
 }
 
 function CourseSummary({ courses }: { courses: SharedResult['courses'] }) {
-  const points = project(courses.map((c) => c.place));
+  const [selected, setSelected] = useState<Id | null>(null);
+  if (!courses.length) return <p className="p-5 text-center">확정된 장소가 없어요.</p>;
   return (
     <section className="px-5 pt-[18px]">
-      <div className="rounded-card border-border bg-sky relative h-[178px] overflow-hidden border">
-        <Image
-          src={map}
-          alt=""
-          className="absolute -inset-px h-[180px] w-[calc(100%+2px)] max-w-none"
+      <div className="rounded-card border-border overflow-hidden border">
+        <KakaoPlaceMap
+          places={courses.map((c) => ({ ...c.place, id: c.courseId }))}
+          reference={null}
+          selected={selected}
+          onSelect={(id) => setSelected(selected === id ? null : id)}
+          renderPin={(i) => {
+            const c = courses[i];
+            return (
+              <>
+                <Image src={categories[c.category].pin} alt="" unoptimized />
+                <span className="text-caption-strong absolute inset-x-0 top-2 text-center">
+                  {c.place.name[0]}
+                </span>
+              </>
+            );
+          }}
         />
-        {courses.map(({ courseId, place, category }, i) => {
-          const { x, y } = points[i];
-          return (
-            <span
-              key={courseId}
-              title={place.name}
-              className="absolute h-10 w-8 -translate-x-1/2 -translate-y-full"
-              style={{ left: x / 3.6 + '%', top: y / 1.76 + '%' }}
-            >
-              <Image src={categories[category].pin} alt="" />
-              <span className="text-caption-strong absolute inset-x-0 top-2 text-center">
-                {place.name[0]}
-              </span>
-            </span>
-          );
-        })}
       </div>
       <div className="mt-4 flex items-center justify-between">
         <h2 className="text-h2 tracking-[-0.02em]">우리의 코스</h2>
@@ -174,7 +196,10 @@ function CourseSummary({ courses }: { courses: SharedResult['courses'] }) {
         {courses.map((c) => {
           const url = /^https?:\/\//i.test(c.place.mapUrl) ? c.place.mapUrl : undefined;
           return (
-            <li key={c.courseId}>
+            <li
+              key={c.courseId}
+              className={selected === c.courseId ? 'bg-primary-soft' : undefined}
+            >
               <a
                 href={url}
                 target="_blank"

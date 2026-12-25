@@ -7,6 +7,7 @@ import type { Method } from '@/types/roomMain';
 import type { BallotResult } from '@/types/results';
 import Button from '@/components/common/Button';
 import BottomCTA from '@/components/common/BottomCTA';
+import LiveResult from '@/components/results/LiveResult';
 import PickingResults from '@/components/results/PickingResults';
 import RouletteSequence from '@/components/picking/RouletteSequence';
 import { useRoomView } from '@/hooks/useRoomView';
@@ -72,6 +73,15 @@ export function useLivePicking(id: string, data: PickingData | undefined, refres
           setRolling(false);
           if (window.history.state?.roomDepth) back();
         }}
+      />
+    );
+  } else if (view.kind === 'result' && results) {
+    screen = (
+      <LiveResult
+        audience="participant"
+        id={id}
+        onBack={back}
+        onPicking={() => open({ kind: 'ballots' })}
       />
     );
   } else if (view.kind === 'ballots' && results && room) {
@@ -169,7 +179,7 @@ export function useLivePicking(id: string, data: PickingData | undefined, refres
   } else if (results) {
     footer = (
       <BottomCTA>
-        <Button onClick={() => open({ kind: 'ballots' })}>고르기 결과 보기</Button>
+        <Button onClick={() => open({ kind: 'result' })}>약속 결과 보기</Button>
       </BottomCTA>
     );
   }
