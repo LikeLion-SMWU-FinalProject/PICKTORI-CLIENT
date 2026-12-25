@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ApiError } from '@/api/client';
 import { addCourse, roomActions } from '@/api/course';
 import LiveCourse from '@/components/course/LiveCourse';
 import AddCourse from './AddCourse';
-import { fetchRoom, type LiveRoomData } from '@/api/roomMain';
+import { getProgress, getPickingResults } from '@/api/picking';
+import { useLivePicking, type PickingData } from './LivePicking';
+import { fetchRoom } from '@/api/roomMain';
 import type { RoomSheetTarget } from '@/types/room';
 import Button from '@/components/common/Button';
 import RoomSheet from '../RoomSheet';
@@ -23,7 +25,7 @@ const labels = {
 };
 
 export default function LiveRoom({ id, created, onClose, onHome }: Props) {
-  const [data, setData] = useState<LiveRoomData>();
+  const [data, setData] = useState<PickingData>();
   const [error, setError] = useState('');
   const [attempt, retry] = useState(0);
   const [courseId, selectCourse] = useState<number | null>(null);
@@ -37,14 +39,30 @@ export default function LiveRoom({ id, created, onClose, onHome }: Props) {
     setError('');
     retry((n) => n + 1);
   }
+  const picking = useLivePicking(id, data, refresh);
+  const previous = useRef<PickingData['status'] | null>(null);
+  const completed = useEffectEvent(picking.showResults);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     let timer: number;
     async function poll() {
       try {
-        const next = await fetchRoom(id, signal);
+        const next: PickingData = await fetchRoom(id, signal);
+        if (next.status === 'PICKING') {
+          const progress = await getProgress(id, signal);
+          next.status = progress.status;
+          if (progress.status === 'PICKING') next.progress = progress;
+        }
+        if (next.status === 'COMPLETED') next.results = await getPickingResults(id, signal);
         if (signal.aborted) return;
+        if (previous.current && previous.current !== next.status) {
+          setAdding(false);
+          selectCourse(null);
+          setSheet(null);
+          if (next.results) completed(next.results);
+        }
+        previous.current = next.status;
         setData(next);
         setError('');
         setSheet((current) =>
@@ -60,6 +78,7 @@ export default function LiveRoom({ id, created, onClose, onHome }: Props) {
                 ? current
                 : null,
         );
+        if (next.status === 'COMPLETED') return;
       } catch (err) {
         if (signal.aborted) return;
         if (err instanceof ApiError && [401, 403, 404].includes(err.status)) {
@@ -103,6 +122,7 @@ export default function LiveRoom({ id, created, onClose, onHome }: Props) {
     setAddError('');
     refresh();
   }
+  if (picking.screen) return picking.screen;
   if (courseId !== null) return <LiveCourse roomId={id} courseId={courseId} onBack={back} />;
   if (adding)
     return (
@@ -136,6 +156,7 @@ export default function LiveRoom({ id, created, onClose, onHome }: Props) {
   return (
     <>
       <RoomHomeLayout
+        footer={picking.footer}
         onInvite={room.inviteUrl ? () => setSheet({ kind: 'invite' }) : undefined}
         summary={
           <RoomSummary
@@ -154,6 +175,7 @@ export default function LiveRoom({ id, created, onClose, onHome }: Props) {
             </button>
           </p>
         )}
+        {picking.summary}
         {!courses.length && status === 'COLLECTING' ? (
           <EmptyRoom onAdd={onAdd} />
         ) : (
@@ -162,21 +184,34 @@ export default function LiveRoom({ id, created, onClose, onHome }: Props) {
               {labels[status]}
             </h2>
             <ul className="grid gap-2">
-              {courses.map((c) => (
-                <CourseRow
-                  key={c.id}
-                  onOpen={() => selectCourse(c.id)}
-                  onMenu={
-                    data.canManageCourses
-                      ? () => setSheet({ kind: 'course', course: c })
-                      : undefined
-                  }
-                  category={c.category}
-                  title={c.name}
-                  caption={'장소 ' + c.placeCount + '곳'}
-                  decided={status === 'COMPLETED'}
-                />
-              ))}
+              {courses.map((c) => {
+                const result = data.results?.find((r) => r.courseId === c.id);
+                const winner = result?.places.find((p) => p.id === result.winnerId);
+                const method = data.progress?.courses.find(
+                  (p) => p.courseId === c.id,
+                )?.decisionMethod;
+                return (
+                  <CourseRow
+                    key={c.id}
+                    onOpen={() => selectCourse(c.id)}
+                    onMenu={
+                      data.canManageCourses
+                        ? () => setSheet({ kind: 'course', course: c })
+                        : undefined
+                    }
+                    category={c.category}
+                    title={winner?.name ?? c.name}
+                    caption={
+                      winner
+                        ? c.name + ' · 확정'
+                        : method
+                          ? { VOTE: '투표 중', ROULETTE: '룰렛', AUTO: '자동 확정' }[method]
+                          : '장소 ' + c.placeCount + '곳'
+                    }
+                    decided={status === 'COMPLETED'}
+                  />
+                );
+              })}
             </ul>
             {onAdd && (
               <button

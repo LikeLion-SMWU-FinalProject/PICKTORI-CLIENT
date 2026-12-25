@@ -9,7 +9,7 @@ import back from '@/assets/icons/prev.svg';
 import type { Method, RoomCourse } from '@/types/roomMain';
 
 type Props = {
-  courses: RoomCourse[];
+  courses: (Pick<RoomCourse, 'id' | 'name' | 'category'> & { placeCount: number })[];
   busy: boolean;
   error: string;
   onBack: () => void;
@@ -23,9 +23,7 @@ const options: [Method, string][] = [
 /** 코스별 결정 방식 선택 */
 export default function MethodSelect({ courses, busy, error, onBack, onStart }: Props) {
   const [methods, setMethods] = useState<Record<string, Method>>(() =>
-    Object.fromEntries(
-      courses.filter((c) => c.places.length > 1).map((c) => [String(c.id), 'vote']),
-    ),
+    Object.fromEntries(courses.filter((c) => c.placeCount > 1).map((c) => [String(c.id), 'vote'])),
   );
   return (
     <main className="bg-background text-text flex min-h-dvh flex-col tracking-[-0.01em]">
@@ -56,14 +54,14 @@ export default function MethodSelect({ courses, busy, error, onBack, onStart }: 
               <CategoryIcon type={course.category} />
               <div className="min-w-0 flex-1">
                 <p className="text-body-strong truncate">{course.name}</p>
-                <p className="text-caption text-text-muted mt-0.5">장소 {course.places.length}곳</p>
+                <p className="text-caption text-text-muted mt-0.5">장소 {course.placeCount}곳</p>
               </div>
               <div
                 role="group"
                 aria-label={`${course.name} 결정 방식`}
                 className="bg-disabled flex h-9 w-32 shrink-0 gap-0.5 rounded-[10px] p-0.75 text-[13px]"
               >
-                {course.places.length > 1 ? (
+                {course.placeCount > 1 ? (
                   options.map(([value, label]) => {
                     const active = methods[String(course.id)] === value;
                     return (
