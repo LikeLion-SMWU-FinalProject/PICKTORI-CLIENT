@@ -22,7 +22,10 @@ type Options = {
 };
 
 function requestUrl(path: string, query: Options['query']) {
-  const base = process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '');
+  const base =
+    typeof window === 'undefined'
+      ? process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, '')
+      : window.location.origin + '/api';
   if (!base) throw new Error('NEXT_PUBLIC_API_BASE_URL을 설정해 주세요.');
   if (!path.startsWith('/') || path.startsWith('//') || /^\/api(?:\/|$)/.test(path)) {
     throw new Error('API 경로는 /api를 제외하고 /로 시작해야 합니다.');
