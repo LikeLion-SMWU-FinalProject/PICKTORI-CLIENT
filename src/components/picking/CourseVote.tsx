@@ -1,5 +1,6 @@
 'use client';
 
+import { ApiError } from '@/api/client';
 import Image from 'next/image';
 import { useState } from 'react';
 import type { Id } from '@/types/room';
@@ -63,8 +64,10 @@ export default function CourseVote({
     try {
       await onSubmit(roomId, votes);
       onProgress();
-    } catch {
-      setError('투표를 제출하지 못했어요. 다시 시도해 주세요.');
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : '투표를 제출하지 못했어요. 다시 시도해 주세요.',
+      );
     } finally {
       setBusy(false);
     }

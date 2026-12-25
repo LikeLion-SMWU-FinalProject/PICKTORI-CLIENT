@@ -201,7 +201,13 @@ export default function RoomMain(props: Props) {
 
   if (view.kind === 'method') {
     return (
-      <MethodSelect courses={courses} busy={busy} error={error} onBack={back} onStart={start} />
+      <MethodSelect
+        courses={courses.map((c) => ({ ...c, placeCount: c.places.length }))}
+        busy={busy}
+        error={error}
+        onBack={back}
+        onStart={start}
+      />
     );
   }
 
