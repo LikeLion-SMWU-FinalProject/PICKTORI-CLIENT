@@ -22,6 +22,8 @@ type RoomResponse = {
   me: { memberId: number; role: string };
   inviteUrl: string | null;
   canInvite: boolean;
+  canStartPicking: boolean;
+  allCoursesHaveSinglePlace: boolean;
   canAddCourse: boolean;
   canManageCourses: boolean;
   courses: {
@@ -48,6 +50,9 @@ export async function fetchRoom(id: Id, signal?: AbortSignal) {
       inviteUrl: code && data.canInvite ? new URL('/r/' + code, window.location.origin).href : null,
     },
     status: data.status,
+    canStartPicking:
+      data.status === 'COLLECTING' && data.me.role === 'HOST' && data.canStartPicking,
+    allSingle: data.allCoursesHaveSinglePlace,
     canAddCourse: data.status === 'COLLECTING' && data.canAddCourse,
     canManageCourses: data.status === 'COLLECTING' && data.canManageCourses,
     isHost: data.me.role === 'HOST',
