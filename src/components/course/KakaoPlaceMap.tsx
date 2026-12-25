@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { CourseDetailData, SearchPlace } from '@/types/course';
+import type { SearchPlace } from '@/types/course';
 import type { Id } from '@/types/room';
 import { loadMaps, type Maps, type KakaoMap } from './kakaoMaps';
 import origin from '@/assets/course/origin.svg';
@@ -16,7 +16,10 @@ const pins = [yellow, peach, blue];
 const colors = ['#e6b838', '#e59777', '#82aee4'];
 type Point = Pick<SearchPlace, 'latitude' | 'longitude'>;
 type Context = { maps: Maps; map: KakaoMap };
-type Props = Pick<CourseDetailData, 'places' | 'reference'> & {
+type Props = {
+  places: (Point & { id: Id; name: string })[];
+  reference: (Point & { name: string }) | null;
+  renderPin?: (index: number) => ReactNode;
   selected: Id | null;
   onSelect: (id: Id) => void;
 };
@@ -47,7 +50,7 @@ function Overlay({
   return createPortal(children, content);
 }
 
-export default function KakaoPlaceMap({ places, reference, selected, onSelect }: Props) {
+export default function KakaoPlaceMap({ places, reference, selected, onSelect, renderPin }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const [context, setContext] = useState<Context>();
   const [failed, setFailed] = useState(false);
@@ -167,8 +170,14 @@ export default function KakaoPlaceMap({ places, reference, selected, onSelect }:
                   (picked ? 'scale-[1.125]' : selected !== null ? 'opacity-55' : '')
                 }
               >
-                <Image src={picked && i % 3 === 1 ? active : pins[i % 3]} alt="" unoptimized />
-                <span className="text-caption-strong absolute inset-x-0 top-2">{i + 1}</span>
+                {renderPin ? (
+                  renderPin(i)
+                ) : (
+                  <>
+                    <Image src={picked && i % 3 === 1 ? active : pins[i % 3]} alt="" unoptimized />
+                    <span className="text-caption-strong absolute inset-x-0 top-2">{i + 1}</span>
+                  </>
+                )}
               </button>
             </Overlay>
           );
