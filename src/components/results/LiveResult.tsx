@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { loadKakaoShare, sendKakaoMessage } from '@/api/kakaoShare';
 import { ApiError } from '@/api/client';
 import { fetchParticipantResult, fetchSharedResult, createShareLink } from '@/api/results';
 import Button from '@/components/common/Button';
@@ -18,6 +19,7 @@ export default function LiveResult(props: Props) {
   const [error, setError] = useState('');
   const [attempt, retry] = useState(0);
   useEffect(() => {
+    if (!guest) void loadKakaoShare().catch(() => {});
     const controller = new AbortController();
     const { signal } = controller;
     const load = guest ? fetchSharedResult : fetchParticipantResult;
@@ -62,6 +64,7 @@ export default function LiveResult(props: Props) {
         onBack={props.onBack}
         onPicking={props.onPicking}
         createShareLink={createShareLink}
+        sendMessage={sendKakaoMessage}
       />
     );
   return null;

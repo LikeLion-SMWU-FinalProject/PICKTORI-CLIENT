@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { loadKakaoShare, sendKakaoMessage } from '@/api/kakaoShare';
 import { ApiError } from '@/api/client';
 import { addCourse, roomActions } from '@/api/course';
 import LiveCourse from '@/components/course/LiveCourse';
@@ -35,6 +36,9 @@ export default function LiveRoom({ id, created, onClose, onHome }: Props) {
   const [sheet, setSheet] = useState<RoomSheetTarget | null>(
     created ? { kind: 'invite', created: true } : null,
   );
+  useEffect(() => {
+    if (sheet?.kind === 'invite') void loadKakaoShare().catch(() => {});
+  }, [sheet?.kind]);
   function refresh() {
     setError('');
     retry((n) => n + 1);
@@ -224,7 +228,23 @@ export default function LiveRoom({ id, created, onClose, onHome }: Props) {
           </section>
         )}
       </RoomHomeLayout>
-      {sheet && <RoomSheet target={sheet} room={room} actions={roomActions} onClose={closeSheet} />}
+      {sheet && (
+        <RoomSheet
+          target={sheet}
+          room={room}
+          actions={{
+            ...roomActions,
+            shareKakao: (url) =>
+              sendKakaoMessage({
+                title: room.name + ' 약속에 초대했어요!',
+                description: '픽또리에서 함께 장소를 골라요.',
+                url,
+                button: '약속방 들어가기',
+              }),
+          }}
+          onClose={closeSheet}
+        />
+      )}
     </>
   );
 }
