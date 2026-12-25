@@ -45,7 +45,7 @@ export default function InviteShare({ title, url, capacity, shareKakao }: Props)
     try {
       await shareKakao(url);
     } catch {
-      setError('다시 시도해 주세요.');
+      setError('카카오톡을 열지 못했어요. 다시 시도하거나 링크를 복사해 주세요.');
     } finally {
       setSharing(false);
     }
