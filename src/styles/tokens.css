@@ -1,0 +1,17 @@
+@theme {
+  /* Radius */
+  --radius-input: 12px;
+  --radius-button: 14px;
+  --radius-card: 16px;
+  --radius-dialog: 24px;
+  --radius-pill: 999px;
+
+  /* Shadow */
+  --shadow-card: 0 4px 16px rgb(68 55 45 / 0.05);
+
+  /*
+   * Spacing: 4 · 8 · 12 · 16 · 20 · 24 · 32
+   * Tailwind 기본 간격(1단위 = 4px)과 같아서 별도 토큰 없이 사용
+   * p-1(4) · p-2(8) · p-3(12) · p-4(16) · p-5(20) · p-6(24) · p-8(32)
+   */
+}
