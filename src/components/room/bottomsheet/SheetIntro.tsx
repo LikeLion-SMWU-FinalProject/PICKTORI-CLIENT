@@ -12,14 +12,7 @@ export default function SheetIntro({
 }) {
   return (
     <div className="flex flex-col items-center gap-1.5 text-center">
-      <Image
-        width={88}
-        height={88}
-        src={image}
-        alt=""
-        draggable={false}
-        className="pointer-events-none object-contain select-none"
-      />
+      <Image width={88} height={88} src={image} alt="" loading="eager" className="object-contain" />
       <h2 className="text-h2 tracking-[-0.02em] break-all">{title}</h2>
       <p className="text-small text-text-muted">{subtitle}</p>
     </div>
