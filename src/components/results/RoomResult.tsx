@@ -34,25 +34,36 @@ export default function RoomResult(props: Props) {
   const { result } = props;
   const participant = props.audience === 'participant';
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState('');
+  const [showShare, setShowShare] = useState(false);
   const [link, setLink] = useState('');
   const [copied, setCopied] = useState(false);
-  async function share() {
+  const message = link ? shareMessage(result, link) : null;
+  async function share(action: 'prepare' | 'copy' | 'send') {
     if (!participant || busy) return;
     setBusy(true);
-    setError(false);
+    setError('');
     setCopied(false);
     try {
       const url = link || (await props.createShareLink(props.roomId));
       if (!/^https?:\/\//i.test(url)) throw new Error('Invalid share URL');
       setLink(url);
-      if (props.sendMessage) await props.sendMessage(shareMessage(result, url));
+      if (action === 'prepare') {
+        setShowShare(true);
+        return;
+      }
+      if (action === 'send' && props.sendMessage)
+        await props.sendMessage(shareMessage(result, url));
       else {
         await navigator.clipboard.writeText(url);
         setCopied(true);
       }
     } catch {
-      setError(true);
+      setError(
+        action === 'send'
+          ? '카카오톡을 열지 못했어요. 링크를 복사해 공유해 주세요.'
+          : '공유 링크를 준비하거나 복사하지 못했어요. 다시 시도해 주세요.',
+      );
     } finally {
       setBusy(false);
     }
@@ -123,11 +134,15 @@ export default function RoomResult(props: Props) {
       <footer className="mt-auto px-5 pt-5 pb-[max(34px,env(safe-area-inset-bottom))] text-center">
         {participant ? (
           <>
+            {showShare && message && (
+              <div className="rounded-card bg-primary-soft mb-3 px-4 py-3 text-left" role="status">
+                <p className="text-body-strong break-all">{message.title}</p>
+                <p className="text-small text-text-muted mt-1">{message.description}</p>
+              </div>
+            )}
             {error && (
               <p role="alert" className="text-small text-error mb-2">
-                {link && !props.sendMessage
-                  ? '자동 복사가 안 돼요. 아래 링크를 직접 복사해 주세요.'
-                  : '공유하지 못했어요. 다시 시도해 주세요.'}
+                {error}
               </p>
             )}
             {copied && (
@@ -135,7 +150,7 @@ export default function RoomResult(props: Props) {
                 공유 링크를 복사했어요.
               </p>
             )}
-            {link && error && !props.sendMessage && (
+            {link && error && (
               <input
                 readOnly
                 aria-label="약속 결과 공유 링크"
@@ -144,8 +159,25 @@ export default function RoomResult(props: Props) {
                 onFocus={(e) => e.currentTarget.select()}
               />
             )}
-            <button className={button} disabled={busy} onClick={share}>
-              {busy ? '공유 준비 중…' : props.sendMessage ? '약속 공유하기' : '공유 링크 복사'}
+            {props.sendMessage && (
+              <button
+                className={button}
+                disabled={busy}
+                onClick={() => share(showShare ? 'send' : 'prepare')}
+              >
+                {busy ? '공유 준비 중…' : showShare ? '카카오톡으로 보내기' : '약속 공유하기'}
+              </button>
+            )}
+            <button
+              className={
+                props.sendMessage
+                  ? 'rounded-button border-control-border text-body-strong mt-2 h-14 w-full border'
+                  : button
+              }
+              disabled={busy}
+              onClick={() => share('copy')}
+            >
+              공유 링크 복사
             </button>
             <button
               onClick={props.onPicking}
